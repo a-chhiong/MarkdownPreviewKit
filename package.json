@@ -189,13 +189,13 @@
         },
         {
           "command": "markdownPreviewKit.markdown.exportHtml",
-          "when": "editorLangId == 'markdown' && !notebookEditorFocused",
-          "group": "navigation@10"
+          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && !notebookEditorFocused",
+          "group": "navigation@2"
         },
         {
           "command": "markdownPreviewKit.markdown.exportHtml",
           "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor'",
-          "group": "navigation@10"
+          "group": "navigation@2"
         },
         {
           "command": "markdownPreviewKit.plantuml.zoomOut",
