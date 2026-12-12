@@ -1,3 +1,5 @@
+import { ensureViewerStage, refreshViewer } from './inlineViewer';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const DISALLOWED_ELEMENTS = new Set([
@@ -36,64 +38,6 @@ const URL_ATTRS = new Set(['href', 'xlink:href', 'src']);
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/i;
 const DANGEROUS_CSS_RE = /(@import\b|expression\s*\(|javascript:|vbscript:|-moz-binding|behavior\s*:)/i;
 const CSS_EXTERNAL_URL_RE = /url\(\s*['"]?\s*(?!#)/i;
-
-const SHADOW_STYLES = `
-:host {
-  display: block;
-  margin: 1em 0;
-  font-style: normal;
-  color: var(--vscode-foreground, inherit);
-}
-.puml-stage {
-  display: flex;
-  justify-content: flex-start;
-  align-items: flex-start;
-  overflow-x: auto;
-}
-.puml-stage svg {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-.puml-error {
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border-radius: 4px;
-  border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
-  background: var(--vscode-inputValidation-errorBackground, rgba(190, 17, 0, 0.12));
-  color: var(--vscode-editorError-foreground, #f14c4c);
-  font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, monospace);
-  font-size: 0.875rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-  width: 100%;
-  box-sizing: border-box;
-}
-`;
-
-let sharedStyleSheet: CSSStyleSheet | null | undefined;
-
-function getSharedStyleSheet(): CSSStyleSheet | null {
-  if (sharedStyleSheet !== undefined) {
-    return sharedStyleSheet;
-  }
-  try {
-    if (
-      typeof CSSStyleSheet === 'function' &&
-      'replaceSync' in CSSStyleSheet.prototype
-    ) {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(SHADOW_STYLES);
-      sharedStyleSheet = sheet;
-      return sheet;
-    }
-  } catch {
-    // Fallback to per-root <style> in environments without constructable stylesheets.
-  }
-  sharedStyleSheet = null;
-  return null;
-}
 
 function isSafeUrl(rawValue: string, tagName: string): boolean {
   const value = rawValue.trim();
@@ -237,32 +181,6 @@ export function parseAndSanitizeSvg(
   return targetDoc.importNode(root, true) as unknown as SVGSVGElement;
 }
 
-function ensureShadowStage(host: HTMLElement): HTMLDivElement {
-  const doc = host.ownerDocument;
-  const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
-
-  const sheet = getSharedStyleSheet();
-  if (sheet && 'adoptedStyleSheets' in shadow) {
-    if (!shadow.adoptedStyleSheets.includes(sheet)) {
-      shadow.adoptedStyleSheets = [sheet];
-    }
-  } else if (!shadow.querySelector('style[data-puml-style="1"]')) {
-    const styleEl = doc.createElement('style');
-    styleEl.setAttribute('data-puml-style', '1');
-    styleEl.textContent = SHADOW_STYLES;
-    shadow.prepend(styleEl);
-  }
-
-  let stage = shadow.querySelector<HTMLDivElement>('div.puml-stage');
-  if (!stage) {
-    stage = doc.createElement('div');
-    stage.className = 'puml-stage';
-    shadow.appendChild(stage);
-  }
-
-  return stage;
-}
-
 /**
  * Preserves rendered stage height inside ShadowRoot across re-renders so morphdom
  * updates on the host element never collapse height or cause scroll-sync jumps.
@@ -271,7 +189,7 @@ export function preserveStageHeight(host: HTMLElement, heightPx: number | null):
   if (heightPx === null || !Number.isFinite(heightPx) || heightPx <= 0) {
     return;
   }
-  const stage = ensureShadowStage(host);
+  const stage = ensureViewerStage(host);
   stage.style.minHeight = `${Math.round(heightPx)}px`;
 }
 
@@ -282,9 +200,10 @@ export function preserveStageHeight(host: HTMLElement, heightPx: number | null):
 export function mountSanitizedSvg(host: HTMLElement, svgString: string): number | null {
   const doc = host.ownerDocument;
   const svgEl = parseAndSanitizeSvg(svgString, doc);
-  const stage = ensureShadowStage(host);
+  const stage = ensureViewerStage(host);
   stage.style.minHeight = '';
   stage.replaceChildren(svgEl);
+  refreshViewer(host);
 
   const rect = stage.getBoundingClientRect();
   return rect.height > 0 ? rect.height : null;
@@ -295,7 +214,7 @@ export function mountSanitizedSvg(host: HTMLElement, svgString: string): number 
  */
 export function mountErrorCard(host: HTMLElement, message: string): void {
   const doc = host.ownerDocument;
-  const stage = ensureShadowStage(host);
+  const stage = ensureViewerStage(host);
   stage.style.minHeight = '';
 
   const pre = doc.createElement('pre');

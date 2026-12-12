@@ -1,8 +1,8 @@
 {
   "name": "markdown-preview-kit",
   "displayName": "Markdown Preview Kit",
-  "description": "100% offline PlantUML diagrams and GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji) in VS Code's built-in Markdown preview.",
-  "version": "0.2.0",
+  "description": "100% offline PlantUML diagrams, GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji), and standalone HTML export in VS Code's built-in Markdown preview.",
+  "version": "0.2.1",
   "publisher": "a-chhiong",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -31,7 +31,8 @@
     "footnotes",
     "emoji",
     "preview",
-    "offline"
+    "offline",
+    "html-export"
   ],
   "activationEvents": [
     "onLanguage:markdown",
@@ -39,6 +40,10 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "configurationDefaults": {
+      "markdown-mermaid.lightModeTheme": "default",
+      "markdown-mermaid.darkModeTheme": "default"
+    },
     "languages": [
       {
         "id": "plantuml",
@@ -115,6 +120,24 @@
         "title": "Zoom In",
         "category": "PlantUML",
         "icon": "$(zoom-in)"
+      },
+      {
+        "command": "markdownPreviewKit.markdown.exportHtml",
+        "title": "Export HTML…",
+        "category": "Markdown",
+        "icon": "$(export)"
+      },
+      {
+        "command": "markdownPreviewKit.markdown.exportHtmlOffline",
+        "title": "Export HTML (Offline)",
+        "category": "Markdown",
+        "icon": "$(export)"
+      },
+      {
+        "command": "markdownPreviewKit.markdown.exportHtmlCdn",
+        "title": "Export HTML (CDN Hosted)",
+        "category": "Markdown",
+        "icon": "$(export)"
       }
     ],
     "menus": {
@@ -146,6 +169,15 @@
         {
           "command": "markdownPreviewKit.plantuml.zoomIn",
           "when": "activeWebviewPanelId == 'markdownPreviewKit.plantumlPreview'"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.exportHtml"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.exportHtmlOffline"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.exportHtmlCdn"
         }
       ],
       "editor/title": [
@@ -154,6 +186,16 @@
           "when": "editorLangId == 'plantuml' && !notebookEditorFocused",
           "alt": "markdownPreviewKit.plantuml.showPreview",
           "group": "navigation@1"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.exportHtml",
+          "when": "editorLangId == 'markdown' && !notebookEditorFocused",
+          "group": "navigation@10"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.exportHtml",
+          "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor'",
+          "group": "navigation@10"
         },
         {
           "command": "markdownPreviewKit.plantuml.zoomOut",
@@ -186,6 +228,16 @@
           "command": "markdownPreviewKit.plantuml.showPreviewToSide",
           "when": "editorLangId == 'plantuml'",
           "group": "navigation"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.exportHtmlOffline",
+          "when": "editorLangId == 'markdown'",
+          "group": "navigation@10"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.exportHtmlCdn",
+          "when": "editorLangId == 'markdown'",
+          "group": "navigation@11"
         }
       ]
     },
@@ -259,6 +311,11 @@
           "default": 8192,
           "description": "Maximum allowed rendered SVG width/height in pixels before failing safely (0 disables the limit)."
         },
+        "markdownPreviewKit.plantuml.maxHeight": {
+          "type": "string",
+          "default": "",
+          "description": "CSS max-height for inline PlantUML diagrams in the Markdown preview (for example \"400px\" or \"50vh\"). Empty means unlimited; the viewer can still be resized by dragging its corner."
+        },
         "markdownPreviewKit.plantuml.defaultTheme": {
           "type": "string",
           "default": "",
@@ -330,6 +387,7 @@
     "jsdom": "^31.2.0",
     "markdown-it": "^15.0.3",
     "markdown-it-emoji": "^3.1.0",
+    "mermaid": "^12.4.1",
     "terser": "5.51.4",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

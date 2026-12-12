@@ -1,0 +1,13 @@
+graph TD
+  A[Markdown document] --> B{Diagram block}
+  B -->|mermaid fence| C[Inline Mermaid source]
+  B -->|include directive| D[This file]
+  C --> E[Expanded before render]
+  D --> E
+  E --> F[Mermaid engine]
+  F --> G[Sanitized inline SVG]
+  G --> H[Preview]
+  G --> I[Exported HTML]
+
+  classDef kit fill:#e8f0fe,stroke:#1a73e8,color:#174ea6
+  class A,E,G,H,I kit

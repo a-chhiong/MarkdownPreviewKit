@@ -4,6 +4,8 @@ export interface PreviewWebviewConfig {
   maxSvgSize: number;
   defaultTheme: string;
   autoDarkMode: boolean;
+  /** CSS max-height for the inline diagram viewport (empty = unlimited). */
+  maxHeight: string;
 }
 
 export interface PlantUmlSettings extends PreviewWebviewConfig {
@@ -32,6 +34,7 @@ export const DEFAULT_CONFIG: MarkdownPreviewKitConfig = {
     maxSvgSize: 8192,
     defaultTheme: '',
     autoDarkMode: true,
+    maxHeight: '',
     enableLocalIncludes: true,
     includeMaxDepth: 8,
   },
@@ -72,6 +75,9 @@ export function normalizeMarkdownPreviewKitConfig(raw: {
   const defaultTheme =
     typeof p.defaultTheme === 'string' ? p.defaultTheme.trim() : DEFAULT_CONFIG.plantuml.defaultTheme;
 
+  const maxHeight =
+    typeof p.maxHeight === 'string' ? p.maxHeight.trim() : DEFAULT_CONFIG.plantuml.maxHeight;
+
   const rawDepth = p.includeMaxDepth;
   const includeMaxDepth =
     typeof rawDepth === 'number' && Number.isFinite(rawDepth)
@@ -88,6 +94,7 @@ export function normalizeMarkdownPreviewKitConfig(raw: {
       maxSvgSize,
       defaultTheme,
       autoDarkMode: readBool(p.autoDarkMode, DEFAULT_CONFIG.plantuml.autoDarkMode),
+      maxHeight,
       enableLocalIncludes: readBool(
         p.enableLocalIncludes,
         DEFAULT_CONFIG.plantuml.enableLocalIncludes,
@@ -118,6 +125,7 @@ export function getMarkdownPreviewKitConfig(
       maxSvgSize: cfg.get('plantuml.maxSvgSize'),
       defaultTheme: cfg.get('plantuml.defaultTheme'),
       autoDarkMode: cfg.get('plantuml.autoDarkMode'),
+      maxHeight: cfg.get('plantuml.maxHeight'),
       enableLocalIncludes: cfg.get('plantuml.enableLocalIncludes'),
       includeMaxDepth: cfg.get('plantuml.includeMaxDepth'),
     },

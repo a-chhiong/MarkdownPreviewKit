@@ -66,7 +66,7 @@ export function computeCacheKey(
   return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}-${material.length.toString(16)}`;
 }
 
-function parseIncludesPayload(rawAttr: string | null): { rawJson: string; payload: IncludesPayload } {
+export function parseIncludesPayload(rawAttr: string | null): { rawJson: string; payload: IncludesPayload } {
   if (!rawAttr) {
     return { rawJson: '{}', payload: EMPTY_INCLUDES };
   }
@@ -82,7 +82,7 @@ function parseIncludesPayload(rawAttr: string | null): { rawJson: string; payloa
   };
 }
 
-function parseConfigPayload(rawAttr: string | null): PreviewConfigPayload {
+export function parseConfigPayload(rawAttr: string | null): PreviewConfigPayload {
   if (!rawAttr) {
     return DEFAULT_WEBVIEW_CONFIG;
   }

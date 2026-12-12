@@ -1,0 +1,289 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG } from '../src/config';
+import {
+  buildExportHtml,
+  renderMarkdownForExport,
+  replaceMermaidPlaceholders,
+  replacePlantUmlPlaceholders,
+} from '../src/export/htmlDocumentBuilder';
+import {
+  CDN_INIT_SCRIPT,
+  CDN_SCRIPTS,
+  CDN_STYLESHEETS,
+} from '../src/export/htmlStyles';
+import { buildExportWorkerHtml } from '../src/export/plantumlBatchRenderer';
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+const PREVIEW_CSS = fs.readFileSync(
+  path.join(REPO_ROOT, 'src', 'preview', 'preview.css'),
+  'utf8',
+);
+
+const SAFE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" role="img">' +
+  '<title>Sequence diagram</title>' +
+  '<rect width="120" height="40" fill="currentColor" opacity="0.1"/>' +
+  '<text x="8" y="24">Alice -&gt; Bob</text>' +
+  '</svg>';
+
+describe('htmlExporter', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function makeTempDir(): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mpk-export-'));
+    tempDirs.push(dir);
+    return dir;
+  }
+
+  function makeDocInfo(dir: string) {
+    const docPath = path.join(dir, 'README.md');
+    return {
+      scheme: 'file',
+      fsPath: docPath,
+      uriString: `file://${docPath.replace(/\\/g, '/')}`,
+    };
+  }
+
+  function makeMarkdown(): string {
+    return [
+      '# Export Showcase <script>alert("title")</script>',
+      '',
+      '> [!NOTE]',
+      '> Offline alert with **bold** text.',
+      '',
+      '- [x] Finished task',
+      '- [ ] Open task',
+      '',
+      'Launch :rocket: and keep [^1] intact.',
+      '',
+      '[^1]: Footnote body.',
+      '',
+      '```plantuml',
+      '@startuml',
+      '!include ./shared.puml',
+      'Alice -> Bob : Hello',
+      '@enduml',
+      '```',
+      '',
+      '```typescript',
+      'const answer = 42;',
+      '```',
+    ].join('\n');
+  }
+
+  it('builds a fully offline document with inline SVG and GitHub Markdown extras', () => {
+    const dir = makeTempDir();
+    fs.writeFileSync(path.join(dir, 'shared.puml'), 'participant Shared', 'utf8');
+
+    const plan = renderMarkdownForExport({
+      mode: 'offline',
+      markdown: makeMarkdown(),
+      document: makeDocInfo(dir),
+      allowedRoot: dir,
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    });
+
+    expect(plan.blocks).toHaveLength(1);
+    expect(plan.blocks[0]?.source).toContain('!include ./shared.puml');
+    expect(Object.keys(plan.blocks[0]?.includes.files ?? {})).toEqual([
+      '/__ws__/shared.puml',
+    ]);
+
+    const bodyHtml = replacePlantUmlPlaceholders(plan.html, [{ svg: SAFE_SVG }]);
+    expect(bodyHtml).toContain('<figure class="mpk-plantuml"');
+    expect(bodyHtml).toContain('<svg');
+    expect(bodyHtml).not.toContain('mpk-puml-export');
+
+    const html = buildExportHtml({
+      mode: 'offline',
+      title: 'My <script>Export</script>',
+      bodyHtml,
+      previewCss: PREVIEW_CSS,
+    });
+
+    // Title is escaped and raw Markdown HTML is escaped by default.
+    expect(html).toContain('<title>My &lt;script&gt;Export&lt;/script&gt;</title>');
+    expect(html).toContain('&lt;script&gt;alert(&quot;title&quot;)&lt;/script&gt;');
+    expect(html).not.toContain('<script>alert("title")</script>');
+
+    // GitHub extras are present.
+    expect(html).toContain('class="markdown-alert markdown-alert-note"');
+    expect(html).toContain('task-list-item-checkbox');
+    expect(html).toContain('class="footnote-ref"');
+    expect(html).toContain('<section class="footnotes">');
+    expect(html).toContain('🚀');
+
+    // Inline SVG and the extension preview stylesheet are embedded.
+    expect(html).toContain('<svg');
+    expect(html).toContain('.puml-preview');
+    expect(html).toContain('.markdown-body');
+
+    // Strict offline CSP and zero CDN stylesheet/script references.
+    expect(html).toContain("default-src 'none'");
+    expect(html).toContain("script-src 'none'");
+    expect(html).not.toContain('cdn.jsdelivr.net');
+    expect(html).not.toMatch(/<script\b[^>]*\bsrc="https?:/i);
+    expect(html).not.toMatch(/<link\b[^>]*\bhref="https?:/i);
+  });
+
+  it('builds a CDN document with pinned SRI assets and inline PlantUML SVG', () => {
+    const dir = makeTempDir();
+    const markdown = [
+      '# CDN Export',
+      '',
+      'Inline math $E = mc^2$ and a Mermaid diagram:',
+      '',
+      '```mermaid',
+      'graph TD; A-->B;',
+      '```',
+      '',
+      '```plantuml',
+      '@startuml',
+      'Alice -> Bob',
+      '@enduml',
+      '```',
+    ].join('\n');
+
+    const plan = renderMarkdownForExport({
+      mode: 'cdn',
+      markdown,
+      document: makeDocInfo(dir),
+      allowedRoot: dir,
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    });
+    expect(plan.blocks).toHaveLength(1);
+    expect(plan.mermaidBlocks).toHaveLength(1);
+    expect(plan.mermaidBlocks[0]).toContain('graph TD; A-->B;');
+    expect(plan.html).toContain('data-mpk-mermaid-index="0"');
+
+    const bodyHtml = replaceMermaidPlaceholders(
+      replacePlantUmlPlaceholders(plan.html, [{ svg: SAFE_SVG }]),
+      [{ svg: SAFE_SVG }],
+    );
+    const html = buildExportHtml({
+      mode: 'cdn',
+      title: 'CDN Export',
+      bodyHtml,
+      previewCss: PREVIEW_CSS,
+      nonce: 'test-nonce-123',
+    });
+
+    const externalTags = [
+      ...html.matchAll(/<(?:link|script)\b[^>]*(?:href|src)="(https:\/\/[^"]+)"[^>]*>/g),
+    ];
+    expect(externalTags).toHaveLength(CDN_STYLESHEETS.length + CDN_SCRIPTS.length);
+    for (const [tag, url] of externalTags) {
+      expect(url).toMatch(/^https:\/\/cdn\.jsdelivr\.net\//);
+      expect(tag).toContain('integrity="sha384-');
+      expect(tag).toContain('crossorigin="anonymous"');
+    }
+
+    expect(html).toContain('<script nonce="test-nonce-123">');
+    expect(html).toContain("script-src 'nonce-test-nonce-123' https://cdn.jsdelivr.net");
+    expect(html).toContain('<svg');
+    expect(html).toContain('<figure class="mpk-mermaid"');
+    expect(html).not.toContain('mermaid.min.js');
+    expect(html).not.toContain('plantuml.server');
+    expect(html).not.toContain('localhost');
+
+    // KaTeX delimiter literals must survive both the TS template literal and
+    // the generated inline <script>.
+    expect(CDN_INIT_SCRIPT).toContain("left: '\\\\[', right: '\\\\]'");
+    expect(CDN_INIT_SCRIPT).toContain("left: '\\\\(', right: '\\\\)'");
+  });
+
+  it('replaces Mermaid placeholders and escapes render errors', () => {
+    const plan = renderMarkdownForExport({
+      mode: 'offline',
+      markdown: '```mermaid\ngraph TD; A-->B;\n```',
+      document: makeDocInfo(makeTempDir()),
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    });
+    expect(plan.mermaidBlocks).toHaveLength(1);
+
+    const ok = replaceMermaidPlaceholders(plan.html, [{ svg: SAFE_SVG }]);
+    expect(ok).toContain('<figure class="mpk-mermaid"');
+    expect(ok).toContain('<svg');
+
+    const withError = replaceMermaidPlaceholders(plan.html, [
+      { error: '<script>alert("mermaid")</script>' },
+    ]);
+    expect(withError).toContain('&lt;script&gt;alert(&quot;mermaid&quot;)&lt;/script&gt;');
+    expect(withError).not.toContain('<script>alert("mermaid")</script>');
+
+    const invalid = replaceMermaidPlaceholders(plan.html, [{ svg: '<div>not svg</div>' }]);
+    expect(invalid).toContain('invalid SVG markup');
+
+    const missing = replaceMermaidPlaceholders(plan.html, []);
+    expect(missing).toContain('Mermaid diagram was not rendered.');
+  });
+
+  it('escapes diagram errors and rejects non-SVG renderer output', () => {
+    const plan = renderMarkdownForExport({
+      mode: 'offline',
+      markdown: '```plantuml\nAlice -> Bob\n```',
+      document: { scheme: 'untitled', fsPath: '', uriString: 'untitled:Untitled-1' },
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    });
+    expect(plan.blocks).toHaveLength(1);
+
+    const withError = replacePlantUmlPlaceholders(plan.html, [
+      { error: '<script>alert("diagram")</script>' },
+    ]);
+    expect(withError).toContain('&lt;script&gt;alert(&quot;diagram&quot;)&lt;/script&gt;');
+    expect(withError).not.toContain('<script>alert("diagram")</script>');
+
+    const withInvalidSvg = replacePlantUmlPlaceholders(plan.html, [
+      { svg: '<div>not an svg</div>' },
+    ]);
+    expect(withInvalidSvg).toContain('PlantUML renderer returned invalid SVG markup.');
+
+    const withMissingResult = replacePlantUmlPlaceholders(plan.html, []);
+    expect(withMissingResult).toContain('PlantUML diagram was not rendered.');
+  });
+
+  it('can opt in to raw Markdown HTML for trusted authoring workflows', () => {
+    const options = {
+      mode: 'offline' as const,
+      markdown: '# Trusted <kbd>Ctrl</kbd> markup',
+      document: { scheme: 'untitled', fsPath: '', uriString: 'untitled:Untitled-1' },
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    };
+
+    const escaped = renderMarkdownForExport(options);
+    expect(escaped.html).toContain('&lt;kbd&gt;Ctrl&lt;/kbd&gt;');
+    expect(escaped.html).not.toContain('<kbd>Ctrl</kbd>');
+
+    const allowed = renderMarkdownForExport({ ...options, allowRawHtml: true });
+    expect(allowed.html).toContain('<kbd>Ctrl</kbd>');
+  });
+
+  it('builds a strict-CSP export worker shell', () => {
+    const html = buildExportWorkerHtml({
+      title: 'Export <Worker>',
+      cspSource: 'vscode-webview://test',
+      previewJsUri: 'vscode-webview://test/dist/preview.js',
+      nonce: 'worker-nonce',
+    });
+
+    expect(html).toContain('data-mpk-mode="export"');
+    expect(html).toContain("script-src 'nonce-worker-nonce'");
+    expect(html).not.toContain('unsafe-eval');
+    expect(html).not.toContain('wasm-unsafe-eval');
+    expect(html).toContain('&lt;Worker&gt;');
+  });
+});

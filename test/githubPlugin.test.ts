@@ -178,6 +178,7 @@ describe('github/markdownPlugin', () => {
       maxSvgSize: 4096,
       defaultTheme: 'cerulean',
       autoDarkMode: true,
+      maxHeight: '',
       enableLocalIncludes: true,
       includeMaxDepth: 20,
     });

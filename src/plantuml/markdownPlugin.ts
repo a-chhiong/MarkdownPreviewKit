@@ -8,10 +8,22 @@ export interface MarkdownEnvLike {
   currentDocument?: vscode.Uri | { scheme?: string; fsPath?: string; toString(): string };
 }
 
+export interface PlantUmlBlockPayload {
+  source: string;
+  includes: IncludesPayload;
+  config: PreviewWebviewConfig;
+}
+
 export interface PlantUmlPluginDeps {
   getSettings: (docUri?: vscode.Uri) => PlantUmlSettings;
   getAllowedRoot?: (docUri: vscode.Uri) => string | undefined;
   onDocumentIncludes?: (docUri: string, watchedPaths: string[]) => void;
+  /**
+   * Optional custom placeholder renderer. When provided (e.g. by the HTML exporter),
+   * the fence rule reports the decoded block payload instead of emitting the preview
+   * placeholder markup.
+   */
+  renderBlock?: (block: PlantUmlBlockPayload) => string;
 }
 
 const EMPTY_INCLUDES: IncludesPayload = {
@@ -114,7 +126,16 @@ export function applyPlantUmlPlugin(md: MarkdownIt, deps: PlantUmlPluginDeps): M
       maxSvgSize: settings.maxSvgSize,
       defaultTheme: settings.defaultTheme,
       autoDarkMode: settings.autoDarkMode,
+      maxHeight: settings.maxHeight,
     };
+
+    if (deps.renderBlock) {
+      return deps.renderBlock({
+        source: token.content,
+        includes: includesPayload,
+        config: webviewConfig,
+      });
+    }
 
     const rawDataLine =
       token.attrGet('data-line') ?? (token.map && token.map.length > 0 ? token.map[0] : null);
@@ -125,6 +146,7 @@ export function applyPlantUmlPlugin(md: MarkdownIt, deps: PlantUmlPluginDeps): M
       `<div class="puml-preview code-line" dir="auto"${lineAttr}` +
       ` data-source="${encodeUtf8Base64(token.content)}"` +
       ` data-includes="${encodeUtf8Base64(JSON.stringify(includesPayload))}"` +
+      ` data-max-height="${escapeHtmlAttr(webviewConfig.maxHeight)}"` +
       ` data-config="${encodeUtf8Base64(JSON.stringify(webviewConfig))}">` +
       `Rendering PlantUML…</div>\n`
     );

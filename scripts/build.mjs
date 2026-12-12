@@ -73,12 +73,26 @@ async function run() {
     outfile: path.join(distDir, 'preview.js'),
   };
 
+  // Export-only Mermaid bundle. Loaded by the hidden export worker, never by the
+  // live preview, so Mermaid's size stays out of `preview.js`.
+  const mermaidExportOptions = {
+    entryPoints: [path.join(repoRoot, 'src', 'export', 'mermaidExportEntry.ts')],
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    target: 'es2022',
+    minify: !isWatch,
+    sourcemap: isWatch,
+    outfile: path.join(distDir, 'mermaidExport.js'),
+  };
+
   if (isWatch) {
-    const [hostCtx, previewCtx] = await Promise.all([
+    const [hostCtx, previewCtx, mermaidCtx] = await Promise.all([
       esbuild.context(hostOptions),
       esbuild.context(previewOptions),
+      esbuild.context(mermaidExportOptions),
     ]);
-    await Promise.all([hostCtx.watch(), previewCtx.watch()]);
+    await Promise.all([hostCtx.watch(), previewCtx.watch(), mermaidCtx.watch()]);
     const cssPath = path.join(repoRoot, 'src', 'preview', 'preview.css');
     fs.watch(cssPath, () => {
       try {
@@ -91,10 +105,14 @@ async function run() {
     return;
   }
 
-  await Promise.all([esbuild.build(hostOptions), esbuild.build(previewOptions)]);
+  await Promise.all([
+    esbuild.build(hostOptions),
+    esbuild.build(previewOptions),
+    esbuild.build(mermaidExportOptions),
+  ]);
   const sizes = checkBuiltBundles(distDir);
   console.log(
-    `Build succeeded: extension.js=${(sizes.extSize / 1024).toFixed(1)} KB, preview.js=${(sizes.previewJsSize / 1048576).toFixed(2)} MB, preview.css=${(sizes.previewCssSize / 1024).toFixed(1)} KB`,
+    `Build succeeded: extension.js=${(sizes.extSize / 1024).toFixed(1)} KB, preview.js=${(sizes.previewJsSize / 1048576).toFixed(2)} MB, mermaidExport.js=${(sizes.mermaidJsSize / 1048576).toFixed(2)} MB, preview.css=${(sizes.previewCssSize / 1024).toFixed(1)} KB`,
   );
 }
 

@@ -1,6 +1,6 @@
 # Markdown Preview Kit Showcase
 
-Open this file in VS Code Markdown Preview (`Ctrl+Shift+V` / `Cmd+Shift+V`) to verify offline PlantUML rendering (Graphviz layout, `!theme`, local `!include` / `!includesub`, Shadow DOM isolation, error handling) and GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji).
+Open this file in VS Code Markdown Preview (`Ctrl+Shift+V` / `Cmd+Shift+V`) to verify offline PlantUML rendering (Graphviz layout, `!theme`, local `!include` / `!includesub`, Shadow DOM isolation, error handling), Mermaid diagrams (inline), and GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji).
 
 ---
 
@@ -230,6 +230,77 @@ Aligned GFM table alongside ~~legacy setup steps~~:
 ```diff
 - !include http://localhost:8080/plantuml/svg/...
 + ```plantuml (100% offline inside Shadow DOM)
+```
+
+---
+
+## 12. Inline Mermaid Diagrams
+
+VS Code's built-in Markdown preview renders `mermaid` fences. The HTML exporter renders them to inline `<svg>` at export time, so both offline and CDN exports stay self-contained.
+
+```mermaid
+flowchart LR
+  A[Markdown] --> B{Diagram type?}
+  B -->|plantuml| C[PlantUML engine]
+  B -->|mermaid| D[Mermaid engine]
+  C --> E[Sanitized SVG]
+  D --> E
+  E --> F[Preview or exported HTML]
+```
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Preview
+  participant Exporter
+  User->>Preview: Edit Markdown
+  Preview->>Preview: Render Mermaid client-side
+  User->>Exporter: Export HTML
+  Exporter->>Exporter: Batch render to SVG
+  Exporter-->>User: Self-contained .html
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Rendering: content changes
+  Rendering --> Ready: SVG mounted
+  Ready --> Rendering: theme changes
+  Ready --> [*]
+```
+
+```mermaid
+%%{init: {'gantt': {'useWidth': 900}}}%%
+gantt
+  title Export pipeline
+  dateFormat YYYY-MM-DD
+  axisFormat %b %d
+  todayMarker off
+  section Markdown
+  Parse blocks :a1, 2026-01-01, 1d
+  section Diagrams
+  Render diagrams :a2, after a1, 2d
+  section Output
+  Write HTML :a3, after a2, 1d
+```
+
+```mermaid
+pie title Diagram sources in this showcase
+  "PlantUML" : 8
+  "Mermaid" : 5
+  "GitHub extras" : 3
+```
+
+---
+
+## 13. Intentional Mermaid Syntax Error
+
+Malformed Mermaid should render as an inline error card in exported HTML without breaking other diagrams.
+
+```mermaid
+graph TD
+  A --> B
+  this is not valid mermaid syntax ???
 ```
 
 [^1]: Alerts use `@mdit/plugin-alert` with `deep: true` and accessible `aria-hidden="true"` inline Octicon SVGs.

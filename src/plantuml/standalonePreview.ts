@@ -371,6 +371,7 @@ export class PlantUmlStandalonePreviewManager implements vscode.Disposable {
       maxSvgSize: settings.maxSvgSize,
       defaultTheme: settings.defaultTheme,
       autoDarkMode: settings.autoDarkMode,
+      maxHeight: settings.maxHeight,
     };
     const configBase64 = encodeUtf8Base64(JSON.stringify(webviewConfig));
 

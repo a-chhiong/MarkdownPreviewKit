@@ -3,6 +3,7 @@ import '@plantuml/core/themes.js';
 import '@plantuml/core/openiconic.js';
 import '@plantuml/core/emoji.js';
 import { renderToString } from '@plantuml/core/plantuml.js';
+import { initExportWorker } from './exportWorker';
 import { createHydrator } from './hydrator';
 import { initStandalonePreview } from './standalone';
 import { observeThemeChanges } from './themeObserver';
@@ -39,6 +40,7 @@ const hydrator = createHydrator(renderToString);
 
 function boot(): void {
   initStandalonePreview(hydrator);
+  initExportWorker(renderToString);
   hydrator.hydrateAll();
   observeThemeChanges(() => {
     hydrator.hydrateAll();

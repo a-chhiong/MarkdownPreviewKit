@@ -2,7 +2,9 @@ import * as path from 'node:path';
 import type { MarkdownIt } from 'markdown-it';
 import * as vscode from 'vscode';
 import { getMarkdownPreviewKitConfig } from './config';
+import { registerHtmlExportCommands } from './export/exportCommand';
 import { applyGithubMarkdownPlugin } from './github/markdownPlugin';
+import { applyMermaidIncludePlugin } from './mermaid/markdownPlugin';
 import { ConflictNotifier, SUPPRESSED_CONFLICT_IDS_KEY } from './plantuml/conflictDetector';
 import { createVsCodeWatcherFactory, IncludeWatcherManager } from './plantuml/includeWatcher';
 import { applyPlantUmlPlugin } from './plantuml/markdownPlugin';
@@ -38,9 +40,31 @@ export function activate(context: vscode.ExtensionContext): {
   );
   context.subscriptions.push(standalonePreview);
 
+  // PlantUML and Mermaid each report their own `!include` paths for a document.
+  // Merge them so one plugin's sync cannot drop the other's watchers.
+  const includeWatcherSources = new Map<
+    string,
+    { plantuml: readonly string[]; mermaid: readonly string[] }
+  >();
+
+  function syncDocumentIncludes(
+    docUri: string,
+    kind: 'plantuml' | 'mermaid',
+    watchedPaths: readonly string[],
+  ): void {
+    const previous = includeWatcherSources.get(docUri) ?? { plantuml: [], mermaid: [] };
+    const next = { ...previous, [kind]: watchedPaths };
+    includeWatcherSources.set(docUri, next);
+    watcherManager.syncDocumentIncludes(docUri, [
+      ...new Set([...next.plantuml, ...next.mermaid]),
+    ]);
+  }
+
   context.subscriptions.push(
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      watcherManager.removeDocument(doc.uri.toString());
+      const docUri = doc.uri.toString();
+      includeWatcherSources.delete(docUri);
+      watcherManager.removeDocument(docUri);
     }),
   );
 
@@ -108,6 +132,11 @@ export function activate(context: vscode.ExtensionContext): {
     }),
   );
 
+  registerHtmlExportCommands(context, {
+    vscode,
+    extensionUri: context.extensionUri,
+  });
+
   context.subscriptions.push(
     vscode.extensions.onDidChange(() => {
       void conflictNotifier.checkAndNotify();
@@ -125,12 +154,22 @@ export function activate(context: vscode.ExtensionContext): {
           return folder ? folder.uri.fsPath : path.dirname(docUri.fsPath);
         },
         onDocumentIncludes: (docUri, watchedPaths) => {
-          watcherManager.syncDocumentIncludes(docUri, watchedPaths);
+          syncDocumentIncludes(docUri, 'plantuml', watchedPaths);
         },
       });
 
       applyGithubMarkdownPlugin(md, {
         getSettings: (docUri) => getMarkdownPreviewKitConfig(vscode, docUri).github,
+      });
+
+      applyMermaidIncludePlugin(md, {
+        getAllowedRoot: (docUri) => {
+          const folder = vscode.workspace.getWorkspaceFolder(docUri);
+          return folder ? folder.uri.fsPath : path.dirname(docUri.fsPath);
+        },
+        onDocumentIncludes: (docUri, watchedPaths) => {
+          syncDocumentIncludes(docUri, 'mermaid', watchedPaths);
+        },
       });
 
       return md;
