@@ -1,14 +1,14 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import type { IncludesPayload } from '../shared/includesPayload';
+import {
+  normalizeVirtualPath,
+  toVirtualRootBase,
+  toVirtualSeparators,
+  VIRTUAL_WS_PREFIX,
+} from '../shared/virtualPath';
 
-export interface IncludesPayload {
-  /** Virtual POSIX base path of the Markdown document's directory (e.g. '/__ws__/examples/'). */
-  rootBase: string;
-  /** Map of virtual POSIX path (e.g. '/__ws__/examples/shared.puml') -> file contents. */
-  files: Record<string, string>;
-  /** True on case-insensitive hosts (Windows, macOS) so webview loader can match casing variants. */
-  caseInsensitive?: boolean;
-}
+export type { IncludesPayload } from '../shared/includesPayload';
 
 const realpathNative = fs.realpathSync.native ?? fs.realpathSync;
 
@@ -24,16 +24,11 @@ export interface ResolveIncludesOptions {
 
 const DEFAULT_MAX_DEPTH = 8;
 const DEFAULT_MAX_TOTAL_BYTES = 512 * 1024;
-const VIRTUAL_WS_PREFIX = '/__ws__/';
 
 const BLOCK_COMMENT_RE = /\/'[\s\S]*?'\//g;
 const LINE_COMMENT_RE = /^\s*'.*$/gm;
 const INCLUDE_DIRECTIVE_RE = /^\s*!(?:include(?:_once|_many)?|includesub)\s+(.+?)\s*$/i;
 const LOCAL_THEME_RE = /^\s*!theme\s+([A-Za-z0-9_.-]+)\s+from\s+(.+?)\s*$/i;
-
-function toPosix(relPath: string): string {
-  return relPath.split(path.sep).join('/');
-}
 
 /**
  * Returns true on OS platforms whose default filesystems are case-insensitive (Windows and macOS).
@@ -143,9 +138,10 @@ export function resolveLocalIncludes(
     canonicalRoot = canonicalDocDir;
   }
 
-  const docRelPosix = toPosix(path.relative(canonicalRoot, canonicalDocDir));
-  const rootBase =
-    docRelPosix === '' ? VIRTUAL_WS_PREFIX : `${VIRTUAL_WS_PREFIX}${docRelPosix}/`;
+  const docRelPosix = toVirtualSeparators(
+    path.relative(canonicalRoot, canonicalDocDir),
+  );
+  const rootBase = toVirtualRootBase(docRelPosix);
 
   const files: Record<string, string> = {};
   const watchedSet = new Set<string>();
@@ -164,7 +160,10 @@ export function resolveLocalIncludes(
 
     const targets = extractLocalTargets(sourceText);
     for (const relTarget of targets) {
-      const candidate = path.resolve(currentDir, relTarget);
+      // Accept both separators so a diagram authored on Windows also resolves
+      // on macOS/Linux, and vice versa.
+      const nativeTarget = toVirtualSeparators(relTarget);
+      const candidate = path.resolve(currentDir, nativeTarget);
 
       let canonicalTarget: string;
       try {
@@ -207,8 +206,10 @@ export function resolveLocalIncludes(
         content = rawContent;
         resolvedCache.set(canonicalTarget, content);
 
-        const targetRel = toPosix(path.relative(canonicalRoot, canonicalTarget));
-        files[`${VIRTUAL_WS_PREFIX}${targetRel}`] = content;
+        const targetRel = toVirtualSeparators(
+          path.relative(canonicalRoot, canonicalTarget),
+        );
+        files[normalizeVirtualPath(`${VIRTUAL_WS_PREFIX}${targetRel}`)] = content;
         watchedSet.add(canonicalTarget);
       }
 

@@ -105,6 +105,12 @@ describe('preview export worker (real dist/preview.js)', () => {
       'Alice -> Shared : Export test',
       '@enduml',
     ].join('\n');
+    const cjkSource = [
+      '@startuml',
+      '!include ./puml/pax.puml',
+      'Alice -> PAX : CJK export test',
+      '@enduml',
+    ].join('\n');
 
     messageListener!({
       isTrusted: true,
@@ -119,6 +125,20 @@ describe('preview export worker (real dist/preview.js)', () => {
               JSON.stringify({
                 rootBase: '/__ws__/',
                 files: { '/__ws__/shared.puml': 'participant Shared' },
+              }),
+            ),
+            configBase64: encodeBase64(
+              JSON.stringify({ maxSvgSize: 8192, defaultTheme: '', autoDarkMode: true }),
+            ),
+          },
+          {
+            sourceBase64: encodeBase64(cjkSource),
+            includesBase64: encodeBase64(
+              JSON.stringify({
+                rootBase: '/__ws__/spec/貴賓室人流APP/',
+                files: {
+                  '/__ws__/spec/貴賓室人流APP/puml/pax.puml': 'participant PAX',
+                },
               }),
             ),
             configBase64: encodeBase64(
@@ -142,12 +162,18 @@ describe('preview export worker (real dist/preview.js)', () => {
     }
 
     expect(result).toBeDefined();
-    expect(result?.results).toHaveLength(1);
+    expect(result?.results).toHaveLength(2);
     const svg = result?.results?.[0]?.svg ?? '';
     expect(svg).toContain('<svg');
     expect(svg).not.toContain('<script');
     expect(svg).not.toContain('<foreignObject');
     expect(svg).toContain('Shared');
+
+    const cjkSvg = result?.results?.[1]?.svg ?? '';
+    expect(cjkSvg).toContain('<svg');
+    expect(cjkSvg).not.toContain('<script');
+    expect(cjkSvg).not.toContain('<foreignObject');
+    expect(cjkSvg).toContain('PAX');
 
     dom.window.close();
   }, 40_000);

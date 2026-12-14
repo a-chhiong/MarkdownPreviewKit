@@ -2,7 +2,8 @@ import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type * as vscode from 'vscode';
 import { getMarkdownPreviewKitConfig, type PreviewWebviewConfig } from '../config';
-import { resolveLocalIncludes, type IncludesPayload } from './includeResolver';
+import { EMPTY_INCLUDES, type IncludesPayload } from '../shared/includesPayload';
+import { resolveLocalIncludes } from './includeResolver';
 import type { IncludeWatcherManager } from './includeWatcher';
 import { encodeUtf8Base64 } from './markdownPlugin';
 
@@ -10,7 +11,6 @@ export const STANDALONE_PREVIEW_VIEW_TYPE = 'markdownPreviewKit.plantumlPreview'
 export const PLANTUML_LANGUAGE_ID = 'plantuml';
 
 const PLANTUML_EXTENSIONS = new Set(['.puml', '.plantuml', '.wsd', '.pu', '.iuml']);
-const EMPTY_INCLUDES: IncludesPayload = { rootBase: '/__ws__/', files: {} };
 const START_TAG_RE = /^\s*@start([a-z0-9_-]*)\b/i;
 const END_TAG_RE = /^\s*@end([a-z0-9_-]*)\b/i;
 const LIVE_UPDATE_DEBOUNCE_MS = 250;

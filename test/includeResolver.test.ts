@@ -63,6 +63,63 @@ describe('includeResolver', () => {
     expect(res.watchedPaths).toHaveLength(3);
   });
 
+  it('keeps CJK directory and file names as raw virtual keys', () => {
+    const root = makeTempRoot('puml-cjk-');
+    const docDir = path.join(root, 'spec', '貴賓室人流APP');
+    const pumlDir = path.join(docDir, 'puml');
+    const themesDir = path.join(docDir, '主題');
+    fs.mkdirSync(pumlDir, { recursive: true });
+    fs.mkdirSync(themesDir, { recursive: true });
+
+    fs.writeFileSync(path.join(pumlDir, 'pax.puml'), 'participant PAX', 'utf8');
+    fs.writeFileSync(
+      path.join(pumlDir, '10_華航ESB會員登入.puml'),
+      '!startsub PART\nparticipant Login\n!endsub\n',
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(themesDir, 'puml-theme-custom.puml'),
+      'skinparam backgroundColor #112233\n',
+      'utf8',
+    );
+
+    const source = [
+      '@startuml',
+      '!include ./puml/pax.puml',
+      '!includesub ./puml/10_華航ESB會員登入.puml!PART',
+      '!theme custom from 主題',
+      '@enduml',
+    ].join('\n');
+
+    const res = resolveLocalIncludes(source, path.join(docDir, 'index.md'), root);
+
+    expect(res.payload.rootBase).toBe('/__ws__/spec/貴賓室人流APP/');
+    expect(Object.keys(res.payload.files).sort()).toEqual([
+      '/__ws__/spec/貴賓室人流APP/puml/10_華航ESB會員登入.puml',
+      '/__ws__/spec/貴賓室人流APP/puml/pax.puml',
+      '/__ws__/spec/貴賓室人流APP/主題/puml-theme-custom.puml',
+    ]);
+    expect(res.watchedPaths).toHaveLength(3);
+  });
+
+  it('accepts Windows separators in include directives on POSIX hosts', () => {
+    const root = makeTempRoot('puml-sep-');
+    const docDir = path.join(root, 'spec', '貴賓室人流APP');
+    const pumlDir = path.join(docDir, 'puml');
+    fs.mkdirSync(pumlDir, { recursive: true });
+    fs.writeFileSync(path.join(pumlDir, 'pax.puml'), 'participant PAX', 'utf8');
+
+    const res = resolveLocalIncludes(
+      '@startuml\n!include .\\puml\\pax.puml\n@enduml',
+      path.join(docDir, 'index.md'),
+      root,
+    );
+
+    expect(Object.keys(res.payload.files)).toEqual([
+      '/__ws__/spec/貴賓室人流APP/puml/pax.puml',
+    ]);
+  });
+
   it('ignores comments, remote URLs, and stdlib includes', () => {
     const root = makeTempRoot();
     fs.writeFileSync(path.join(root, 'should_not_read.puml'), 'participant Ghost', 'utf8');

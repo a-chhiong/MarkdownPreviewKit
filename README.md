@@ -23,7 +23,7 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | **Shadow DOM `<svg>`** | Inline vector output with text selection, `Ctrl+F` / `Cmd+F` search, clickable `[[...]]` links, and isolated `<defs>`/`<style>`. |
 | **Inline Diagram Viewer** | Hover toolbar with zoom in/out/reset, **Copy** PlantUML source, and **Export SVG**. `Alt`/`Ctrl` + wheel zooms, drag to pan when zoomed, and drag the bottom-right corner to resize. |
 | **Live Theme Switching** | Adapts to Light, Dark, and High-Contrast (Dark & Light) themes (`!theme` > `defaultTheme` > `autoDarkMode`). |
-| **Local `!include` & Refresh** | Workspace-confined `!include*`, `!includesub`, and `!theme ... from` resolution with auto-refresh on `.puml` edits. |
+| **Local `!include` & Refresh** | Workspace-confined `!include*`, `!includesub`, and `!theme ... from` resolution with auto-refresh on `.puml` edits. Unicode/CJK file and directory names are supported on macOS, Windows, and Linux. |
 
 ### Standalone PlantUML Files
 

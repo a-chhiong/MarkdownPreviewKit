@@ -117,6 +117,38 @@ describe('markdownPlugin', () => {
     expect(onDocumentIncludes).toHaveBeenLastCalledWith(`file://${docPath}`, []);
   });
 
+  it('serializes CJK include paths as raw Unicode keys', () => {
+    const root = makeTempDir();
+    const docDir = path.join(root, 'spec', '貴賓室人流APP');
+    const pumlDir = path.join(docDir, 'puml');
+    fs.mkdirSync(pumlDir, { recursive: true });
+    fs.writeFileSync(path.join(pumlDir, 'pax.puml'), 'participant PAX', 'utf8');
+
+    const docPath = path.join(docDir, 'index.md');
+    const md = new MarkdownIt();
+    applyPlantUmlPlugin(md, {
+      getSettings: () => DEFAULT_CONFIG.plantuml,
+      getAllowedRoot: () => root,
+    });
+
+    const html = md.render('```plantuml\n!include ./puml/pax.puml\n```', {
+      currentDocument: {
+        scheme: 'file',
+        fsPath: docPath,
+        toString: () => `file://${docPath}`,
+      },
+    });
+
+    const incAttr = /data-includes="([^"]+)"/.exec(html);
+    expect(incAttr).not.toBeNull();
+    const parsed = JSON.parse(decodeBase64(incAttr![1]!));
+    expect(parsed.rootBase).toBe('/__ws__/spec/貴賓室人流APP/');
+    expect(Object.keys(parsed.files)).toEqual([
+      '/__ws__/spec/貴賓室人流APP/puml/pax.puml',
+    ]);
+    expect(JSON.stringify(parsed)).not.toContain('%E8');
+  });
+
   it('disables local includes safely for non-file document schemes', () => {
     const md = new MarkdownIt();
     const onDocumentIncludes = vi.fn();

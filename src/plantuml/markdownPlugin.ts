@@ -2,7 +2,8 @@ import * as path from 'node:path';
 import type { MarkdownIt } from 'markdown-it';
 import type * as vscode from 'vscode';
 import type { PlantUmlSettings, PreviewWebviewConfig } from '../config';
-import { resolveLocalIncludes, type IncludesPayload } from './includeResolver';
+import { EMPTY_INCLUDES, type IncludesPayload } from '../shared/includesPayload';
+import { resolveLocalIncludes } from './includeResolver';
 
 export interface MarkdownEnvLike {
   currentDocument?: vscode.Uri | { scheme?: string; fsPath?: string; toString(): string };
@@ -25,11 +26,6 @@ export interface PlantUmlPluginDeps {
    */
   renderBlock?: (block: PlantUmlBlockPayload) => string;
 }
-
-const EMPTY_INCLUDES: IncludesPayload = {
-  rootBase: '/__ws__/',
-  files: {},
-};
 
 export function encodeUtf8Base64(text: string): string {
   return Buffer.from(text, 'utf8').toString('base64');

@@ -1,8 +1,10 @@
-export interface IncludesPayload {
-  rootBase: string;
-  files: Record<string, string>;
-  caseInsensitive?: boolean;
-}
+import type { IncludesPayload } from '../shared/includesPayload';
+import {
+  resolveVirtualPath,
+  virtualPathComparisonKey,
+} from '../shared/virtualPath';
+
+export type { IncludesPayload } from '../shared/includesPayload';
 
 export interface PlantUmlRenderOptions {
   dark?: boolean;
@@ -47,25 +49,23 @@ export function resolveVirtualIncludePath(
   from: string | null,
   payload: IncludesPayload,
 ): { id: string; text: string } | null {
-  const baseDir = from === null ? payload.rootBase : from.replace(/[^/]*$/, '');
-  const normalizedBase = baseDir.endsWith('/') ? baseDir : `${baseDir}/`;
-
-  let resolvedPath: string;
-  try {
-    resolvedPath = new URL(reqPath.replace(/\\/g, '/'), `file://${normalizedBase}`).pathname;
-  } catch {
-    return null;
-  }
+  const resolvedPath = resolveVirtualPath(reqPath, from, payload.rootBase);
 
   if (Object.prototype.hasOwnProperty.call(payload.files, resolvedPath)) {
     const text = payload.files[resolvedPath];
     return typeof text === 'string' ? { id: resolvedPath, text } : null;
   }
 
+  // macOS may return NFD paths from realpath; Windows/macOS are
+  // case-insensitive. Exact match wins; this fallback only handles
+  // normalization and casing differences.
   if (payload.caseInsensitive) {
-    const lowerTarget = resolvedPath.toLowerCase();
+    const targetKey = virtualPathComparisonKey(resolvedPath, true);
     for (const [key, text] of Object.entries(payload.files)) {
-      if (key.toLowerCase() === lowerTarget) {
+      if (
+        typeof text === 'string' &&
+        virtualPathComparisonKey(key, true) === targetKey
+      ) {
         return { id: key, text };
       }
     }
@@ -131,7 +131,11 @@ export class RenderQueue {
       if (hit) {
         ok(hit.id, hit.text);
       } else {
-        err(`Include file not found or outside workspace: ${reqPath}`);
+        const resolved = resolveVirtualPath(reqPath, from, job.includes.rootBase);
+        err(
+          `Include not found in workspace map: "${reqPath}"` +
+            ` (from "${from ?? job.includes.rootBase}", resolved "${resolved}")`,
+        );
       }
     };
 

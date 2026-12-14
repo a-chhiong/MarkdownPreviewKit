@@ -138,7 +138,9 @@ describe('standalonePreview', () => {
 
   it('opens a strict WebviewPanel, updates on edits, exports SVG, and cleans watchers on dispose', async () => {
     vi.useFakeTimers();
-    const dir = makeTempDir();
+    const root = makeTempDir();
+    const dir = path.join(root, 'spec', '貴賓室人流APP');
+    fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'shared.puml'), 'participant Shared', 'utf8');
     const mainPumlPath = path.join(dir, 'diagram.puml');
     let sourceText = '@startuml\n!include ./shared.puml\nAlice -> Shared\n@enduml';
@@ -201,7 +203,7 @@ describe('standalonePreview', () => {
       },
       workspace: {
         textDocuments: [doc],
-        getWorkspaceFolder: () => ({ uri: { fsPath: dir } }),
+        getWorkspaceFolder: () => ({ uri: { fsPath: root } }),
         getConfiguration: () => ({ get: () => undefined }),
         fs: { writeFile },
       },
@@ -221,7 +223,7 @@ describe('standalonePreview', () => {
 
     const manager = new PlantUmlStandalonePreviewManager(
       mockVscode as unknown as typeof import('vscode'),
-      { fsPath: dir } as unknown as import('vscode').Uri,
+      { fsPath: root } as unknown as import('vscode').Uri,
       watcherManager,
     );
 
@@ -236,6 +238,16 @@ describe('standalonePreview', () => {
       }),
     );
     expect(mockPanel.webview.html).toContain('data-mpk-mode="standalone"');
+
+    const includesAttr = /data-includes="([^"]+)"/.exec(mockPanel.webview.html)?.[1];
+    expect(includesAttr).toBeDefined();
+    const includesPayload = JSON.parse(
+      Buffer.from(includesAttr!, 'base64').toString('utf8'),
+    ) as { rootBase: string; files: Record<string, string> };
+    expect(includesPayload.rootBase).toBe('/__ws__/spec/貴賓室人流APP/');
+    expect(Object.keys(includesPayload.files)).toEqual([
+      '/__ws__/spec/貴賓室人流APP/shared.puml',
+    ]);
     expect(watcherManager.activeWatcherCount).toBe(1);
 
     // Debounced live edit update.

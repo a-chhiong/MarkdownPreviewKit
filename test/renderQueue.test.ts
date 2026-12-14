@@ -31,6 +31,65 @@ describe('renderQueue', () => {
     expect(resolveVirtualIncludePath('../../outside.puml', null, payload)).toBeNull();
   });
 
+  it('resolves includes when rootBase or the target contains CJK characters', () => {
+    const payload: IncludesPayload = {
+      rootBase: '/__ws__/spec/貴賓室人流APP/',
+      files: {
+        '/__ws__/spec/貴賓室人流APP/puml/pax.puml': 'participant PAX',
+        '/__ws__/spec/貴賓室人流APP/puml/10_華航ESB會員登入.puml': 'participant Login',
+        '/__ws__/spec/貴賓室人流APP/puml/nested/leaf.puml': 'participant Leaf',
+        '/__ws__/spec/貴賓室人流APP/my file#1.puml': 'participant SpaceHash',
+      },
+    };
+
+    const pax = resolveVirtualIncludePath('./puml/pax.puml', null, payload);
+    expect(pax).toEqual({
+      id: '/__ws__/spec/貴賓室人流APP/puml/pax.puml',
+      text: 'participant PAX',
+    });
+
+    expect(
+      resolveVirtualIncludePath('./puml/10_華航ESB會員登入.puml', null, payload),
+    ).toEqual({
+      id: '/__ws__/spec/貴賓室人流APP/puml/10_華航ESB會員登入.puml',
+      text: 'participant Login',
+    });
+
+    expect(resolveVirtualIncludePath('./my file#1.puml', null, payload)).toEqual({
+      id: '/__ws__/spec/貴賓室人流APP/my file#1.puml',
+      text: 'participant SpaceHash',
+    });
+
+    // Windows-authored directives resolve on macOS/Linux too.
+    expect(resolveVirtualIncludePath('.\\puml\\pax.puml', null, payload)).toEqual(pax);
+
+    // A nested include inherits the CJK id of the including file.
+    expect(resolveVirtualIncludePath('./nested/leaf.puml', pax!.id, payload)).toEqual({
+      id: '/__ws__/spec/貴賓室人流APP/puml/nested/leaf.puml',
+      text: 'participant Leaf',
+    });
+  });
+
+  it('normalizes NFC/NFD before the case-insensitive fallback', () => {
+    const nfdKey = '/__ws__/docs/cafe\u0301/shared.puml';
+    const payload: IncludesPayload = {
+      rootBase: '/__ws__/docs/caf\u00e9/',
+      files: { [nfdKey]: 'actor Normalized' },
+      caseInsensitive: true,
+    };
+
+    expect(resolveVirtualIncludePath('./shared.puml', null, payload)).toEqual({
+      id: nfdKey,
+      text: 'actor Normalized',
+    });
+    expect(
+      resolveVirtualIncludePath('./shared.puml', null, {
+        ...payload,
+        caseInsensitive: false,
+      }),
+    ).toBeNull();
+  });
+
   it('supports case-insensitive lookup only when enabled', () => {
     const base: IncludesPayload = {
       rootBase: '/__ws__/examples/',
@@ -40,6 +99,18 @@ describe('renderQueue', () => {
     expect(
       resolveVirtualIncludePath('./SHARED.PUML', null, { ...base, caseInsensitive: true }),
     ).toEqual({ id: '/__ws__/examples/shared.puml', text: 'actor U' });
+
+    // Exact casing wins over a case-folded alternate.
+    expect(
+      resolveVirtualIncludePath('./SHARED.PUML', null, {
+        ...base,
+        files: {
+          '/__ws__/examples/shared.puml': 'actor lower',
+          '/__ws__/examples/SHARED.PUML': 'actor exact',
+        },
+        caseInsensitive: true,
+      }),
+    ).toEqual({ id: '/__ws__/examples/SHARED.PUML', text: 'actor exact' });
   });
 
   it('serializes renders and isolates globalThis.PLANTUML_FILE_LOADER per job', async () => {

@@ -13,6 +13,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/preview/**/*.ts", "src/export/mermaidExportEntry.ts"],
+  "include": ["src/preview/**/*.ts", "src/shared/**/*.ts", "src/export/mermaidExportEntry.ts"],
   "exclude": ["node_modules", "dist"]
 }

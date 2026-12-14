@@ -1,9 +1,6 @@
+import { EMPTY_INCLUDES, type IncludesPayload } from '../shared/includesPayload';
 import { LruCache } from './lruCache';
-import {
-  RenderQueue,
-  type IncludesPayload,
-  type PlantUmlRenderToStringFn,
-} from './renderQueue';
+import { RenderQueue, type PlantUmlRenderToStringFn } from './renderQueue';
 import {
   mountErrorCard,
   mountSanitizedSvg,
@@ -26,11 +23,6 @@ const DEFAULT_WEBVIEW_CONFIG: PreviewConfigPayload = {
   maxSvgSize: 8192,
   defaultTheme: '',
   autoDarkMode: true,
-};
-
-const EMPTY_INCLUDES: IncludesPayload = {
-  rootBase: '/__ws__/',
-  files: {},
 };
 
 const utf8Decoder = new TextDecoder('utf-8');
