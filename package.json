@@ -2,7 +2,7 @@
   "name": "markdown-preview-kit",
   "displayName": "Markdown Preview Kit",
   "description": "100% offline PlantUML diagrams, GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji), and standalone HTML export in VS Code's built-in Markdown preview.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "a-chhiong",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -122,6 +122,12 @@
         "icon": "$(zoom-in)"
       },
       {
+        "command": "markdownPreviewKit.markdown.togglePreview",
+        "title": "Toggle Markdown Preview",
+        "category": "Markdown",
+        "icon": "$(preview)"
+      },
+      {
         "command": "markdownPreviewKit.markdown.exportHtml",
         "title": "Export HTML…",
         "category": "Markdown",
@@ -188,8 +194,18 @@
           "group": "navigation@1"
         },
         {
+          "command": "markdownPreviewKit.markdown.togglePreview",
+          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && !notebookEditorFocused",
+          "group": "navigation@1"
+        },
+        {
+          "command": "markdownPreviewKit.markdown.togglePreview",
+          "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor' || activeCustomEditorId == 'vscode.markdown.editor'",
+          "group": "navigation@1"
+        },
+        {
           "command": "markdownPreviewKit.markdown.exportHtml",
-          "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor'",
+          "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor' || activeCustomEditorId == 'vscode.markdown.editor'",
           "group": "navigation@2"
         },
         {

@@ -9,6 +9,8 @@
 export const MARKDOWN_PREVIEW_VIEW_TYPES: readonly string[] = [
   // Custom editor (current VS Code).
   'vscode.markdown.preview.editor',
+  // Rich Markdown editor (source + formatting UI).
+  'vscode.markdown.editor',
   // Webview panel (older VS Code / webview-based preview).
   'markdown.preview',
 ];

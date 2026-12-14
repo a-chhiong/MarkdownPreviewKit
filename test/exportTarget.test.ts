@@ -13,6 +13,13 @@ describe('getMarkdownPreviewTabInput', () => {
     ).toEqual({ viewType: 'vscode.markdown.preview.editor', uri });
   });
 
+  it('recognizes the rich Markdown editor', () => {
+    const uri = { scheme: 'file', fsPath: 'C:\\notes.md' };
+    expect(
+      getMarkdownPreviewTabInput({ viewType: 'vscode.markdown.editor', uri }),
+    ).toEqual({ viewType: 'vscode.markdown.editor', uri });
+  });
+
   it('recognizes the webview preview without a resource URI', () => {
     expect(getMarkdownPreviewTabInput({ viewType: 'markdown.preview' })).toEqual({
       viewType: 'markdown.preview',
@@ -38,9 +45,10 @@ describe('getMarkdownPreviewTabInput', () => {
     }
   });
 
-  it('exposes both built-in preview view types', () => {
+  it('exposes the built-in Markdown editor and preview view types', () => {
     expect(MARKDOWN_PREVIEW_VIEW_TYPES).toEqual([
       'vscode.markdown.preview.editor',
+      'vscode.markdown.editor',
       'markdown.preview',
     ]);
   });
