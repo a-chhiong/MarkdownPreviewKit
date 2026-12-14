@@ -2,7 +2,7 @@
   "name": "markdown-preview-kit",
   "displayName": "Markdown Preview Kit",
   "description": "100% offline PlantUML diagrams, GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji), and standalone HTML export in VS Code's built-in Markdown preview.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "publisher": "a-chhiong",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -41,6 +41,7 @@
   "main": "./dist/extension.js",
   "contributes": {
     "configurationDefaults": {
+      "markdown.preview.breaks": true,
       "markdown-mermaid.lightModeTheme": "default",
       "markdown-mermaid.darkModeTheme": "default"
     },
@@ -81,67 +82,61 @@
     "commands": [
       {
         "command": "markdownPreviewKit.plantuml.showPreviewToSide",
-        "title": "Open Preview to the Side",
+        "title": "MPK: Open Preview to the Side",
         "category": "PlantUML",
         "icon": "$(open-preview)"
       },
       {
         "command": "markdownPreviewKit.plantuml.showPreview",
-        "title": "Open Preview",
+        "title": "MPK: Open Preview",
         "category": "PlantUML",
         "icon": "$(open-preview)"
       },
       {
         "command": "markdownPreviewKit.plantuml.showSource",
-        "title": "Show Source",
+        "title": "MPK: Show Source",
         "category": "PlantUML",
         "icon": "$(file-code)"
       },
       {
         "command": "markdownPreviewKit.plantuml.exportSvg",
-        "title": "Export SVG",
+        "title": "MPK: Export SVG",
         "category": "PlantUML",
         "icon": "$(export)"
       },
       {
         "command": "markdownPreviewKit.plantuml.zoomOut",
-        "title": "Zoom Out",
+        "title": "MPK: Zoom Out",
         "category": "PlantUML",
         "icon": "$(zoom-out)"
       },
       {
         "command": "markdownPreviewKit.plantuml.resetZoom",
-        "title": "Reset Zoom (100%)",
+        "title": "MPK: Reset Zoom (100%)",
         "category": "PlantUML",
         "icon": "$(screen-normal)"
       },
       {
         "command": "markdownPreviewKit.plantuml.zoomIn",
-        "title": "Zoom In",
+        "title": "MPK: Zoom In",
         "category": "PlantUML",
         "icon": "$(zoom-in)"
       },
       {
-        "command": "markdownPreviewKit.markdown.togglePreview",
-        "title": "Toggle Markdown Preview",
-        "category": "Markdown",
-        "icon": "$(preview)"
-      },
-      {
         "command": "markdownPreviewKit.markdown.exportHtml",
-        "title": "Export HTML…",
+        "title": "MPK: Export HTML…",
         "category": "Markdown",
         "icon": "$(export)"
       },
       {
         "command": "markdownPreviewKit.markdown.exportHtmlOffline",
-        "title": "Export HTML (Offline)",
+        "title": "MPK: Export HTML (Offline)",
         "category": "Markdown",
         "icon": "$(export)"
       },
       {
         "command": "markdownPreviewKit.markdown.exportHtmlCdn",
-        "title": "Export HTML (CDN Hosted)",
+        "title": "MPK: Export HTML (CDN Hosted)",
         "category": "Markdown",
         "icon": "$(export)"
       }
@@ -189,18 +184,8 @@
       "editor/title": [
         {
           "command": "markdownPreviewKit.plantuml.showPreviewToSide",
-          "when": "editorLangId == 'plantuml' && !notebookEditorFocused",
+          "when": "editorLangId == 'plantuml' && !notebookEditorFocused && !activeWebviewPanelId",
           "alt": "markdownPreviewKit.plantuml.showPreview",
-          "group": "navigation@1"
-        },
-        {
-          "command": "markdownPreviewKit.markdown.togglePreview",
-          "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && !notebookEditorFocused",
-          "group": "navigation@1"
-        },
-        {
-          "command": "markdownPreviewKit.markdown.togglePreview",
-          "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor' || activeCustomEditorId == 'vscode.markdown.editor'",
           "group": "navigation@1"
         },
         {
@@ -325,7 +310,7 @@
         "markdownPreviewKit.plantuml.maxHeight": {
           "type": "string",
           "default": "",
-          "description": "CSS max-height for inline PlantUML diagrams in the Markdown preview (for example \"400px\" or \"50vh\"). Empty means unlimited; the viewer can still be resized by dragging its bottom rail or using the arrow keys."
+          "description": "CSS max-height for inline PlantUML diagrams in the Markdown preview (for example \"400px\" or \"50vh\"). Empty means unlimited."
         },
         "markdownPreviewKit.plantuml.defaultTheme": {
           "type": "string",
@@ -376,8 +361,8 @@
             "actual",
             "stretch"
           ],
-          "default": "fit",
-          "description": "How inline PlantUML diagrams fill their block. 'fit' scales to the block width and centers; 'actual' uses the intrinsic SVG size; 'stretch' always fills the width."
+          "default": "actual",
+          "description": "How inline PlantUML diagrams fill their block. 'actual' uses the intrinsic SVG size (default); 'fit' scales to the block width and centers; 'stretch' always fills the width."
         },
         "markdownPreviewKit.export.rawHtml": {
           "type": "string",

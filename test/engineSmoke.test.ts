@@ -92,7 +92,7 @@ describe('engineSmoke (real dist/preview.js + examples/showcase.md)', () => {
     // Wait for serialized RenderQueue to finish hydrating all 9 blocks
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
-      const mountedCount = blocks.filter((b) => b.shadowRoot?.querySelector('svg')).length;
+      const mountedCount = blocks.filter((b) => b.shadowRoot?.querySelector('.puml-stage svg')).length;
       if (mountedCount === blocks.length) {
         break;
       }
@@ -100,31 +100,31 @@ describe('engineSmoke (real dist/preview.js + examples/showcase.md)', () => {
     }
 
     for (const [idx, block] of blocks.entries()) {
-      const svg = block.shadowRoot?.querySelector('svg');
+      const svg = block.shadowRoot?.querySelector('.puml-stage svg');
       expect(svg, `block #${idx + 1} did not mount <svg>`).not.toBeNull();
       expect(svg?.querySelector('foreignObject')).toBeNull();
       expect(svg?.querySelector('script')).toBeNull();
     }
 
     // Verify local !include & !includesub resolved actors from examples/shared.puml (not "cannot include")
-    const includeSvgText = blocks[4]?.shadowRoot?.querySelector('svg')?.textContent ?? '';
+    const includeSvgText = blocks[4]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
     expect(includeSvgText).toContain('Extension Host');
     expect(includeSvgText).not.toContain('Syntax Error');
 
-    const includeSubSvgText = blocks[5]?.shadowRoot?.querySelector('svg')?.textContent ?? '';
+    const includeSubSvgText = blocks[5]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
     expect(includeSubSvgText).toContain('Shared footer included');
     expect(includeSubSvgText).not.toContain('Syntax Error');
 
     // Verify Section 7 custom component skinparam palettes applied independently
-    const comp7aHtml = blocks[6]?.shadowRoot?.querySelector('svg')?.outerHTML ?? '';
-    const comp7bHtml = blocks[7]?.shadowRoot?.querySelector('svg')?.outerHTML ?? '';
+    const comp7aHtml = blocks[6]?.shadowRoot?.querySelector('.puml-stage svg')?.outerHTML ?? '';
+    const comp7bHtml = blocks[7]?.shadowRoot?.querySelector('.puml-stage svg')?.outerHTML ?? '';
     expect(comp7aHtml).toContain('#FFF8E7');
     expect(comp7aHtml).toContain('#FFE082');
     expect(comp7bHtml).toContain('#E8F5E9');
     expect(comp7bHtml).toContain('#A5D6A7');
 
     // Verify intentional syntax error block (#9) rendered PlantUML's syntax error SVG safely
-    const errorSvgText = blocks[8]?.shadowRoot?.querySelector('svg')?.textContent ?? '';
+    const errorSvgText = blocks[8]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
     expect(errorSvgText).toContain('Syntax Error');
 
     // Verify GitHub Markdown extras & native GFM coexistence in examples/showcase.md

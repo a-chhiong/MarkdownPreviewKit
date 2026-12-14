@@ -53,7 +53,7 @@ describe('markdownPlugin', () => {
       ...html.matchAll(/<div class="puml-preview plantuml puml code-line"[^>]*>/g),
     ];
     expect(matches).toHaveLength(2);
-    expect(html).toContain('data-fit="fit"');
+    expect(html).toContain('data-fit="actual"');
     expect(html).toContain('data-line="0"');
     expect(html).toContain('data-line="6"');
     expect(html).toContain('<code class="language-typescript">');

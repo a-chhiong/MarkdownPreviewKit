@@ -1,8 +1,8 @@
 # Markdown Preview Kit — Combined Fix & Improvement Plan
 
-**Status:** Mixed — the CJK include fix is implemented in the working tree; export/preview parity and efficiency work are proposed  
-**Target:** `markdown-preview-kit` (`v0.2.1` current; proposed releases `0.2.2`, `0.3.0`, `0.3.x`, `0.4.0`)  
-**Date:** 2026-12-14  
+**Status:** Implemented — CJK includes, export/preview parity, table/diagram UX, and efficiency work are in `0.4.0`; the VSIX is packaged; pending CI and manual cross-platform verification
+**Target:** `markdown-preview-kit` (`v0.4.0` current; earlier milestones `0.2.2`, `0.3.0`, `0.3.1`)
+**Date:** 2026-12-15
 **Scope:** PlantUML CJK/Unicode includes, export/preview visual parity, Markdown tables, raw HTML/custom CSS, heading anchors, toolbar UX, PlantUML/Mermaid diagram UX, and runtime efficiency
 
 ---
@@ -14,8 +14,8 @@ There are three independent workstreams:
 | Workstream | Current state | Why it matters |
 | :--- | :--- | :--- |
 | **A. PlantUML CJK/Unicode includes** | Implemented in the working tree; pending CI, packaged-VSIX verification, and release | Correctness bug: `!include` fails whenever the document directory contains CJK characters |
-| **B. Export & preview visual parity** | Proposed; no code changes yet | The exported HTML is not WYSIWYG: author HTML/CSS is escaped, anchors break, tables and diagrams do not match the preview |
-| **C. Efficiency & architecture** | Analysis complete; no code changes yet | Avoidable export-worker boots, repeated hydration work, and synchronous filesystem/config calls |
+| **B. Export & preview visual parity** | Implemented in the working tree | Shared renderer, sanitized author HTML/CSS, heading anchors, table wrappers, fluid layout, MPE compatibility, and diagram fit modes now match the preview more closely |
+| **C. Efficiency & architecture** | Implemented in the working tree | Single export-worker boot, conditional Mermaid bundle, hydrator fast path, include/settings early exits, and cache/dedup wins are in place |
 
 ### Recommended order
 
@@ -92,17 +92,17 @@ Remaining:
 > modified/untracked before the CJK fix. The smoke test was updated to include the new
 > 10th block rather than reverting user work. Commit them together with the fix.
 
-### 1.2 Workstream B — proposed
+### 1.2 Workstream B — implemented
 
-No code changes yet. The plan is based on a real export comparison:
+Shared renderer, sanitized raw HTML/CSS, heading anchors, table wrappers, fluid layout, MPE compatibility, export theme, and diagram fit modes are implemented in the working tree. The plan was based on a real export comparison:
 
-- `.agents/廠商介接確認_精誠隨想回覆.md` — source Markdown
-- `.agents/廠商介接確認_精誠隨想回覆@20261214.html` — current MPK export
-- `.agents/廠商介接確認_精誠隨想回覆.html` — MPE export of the same source
+- `.samples/廠商介接確認_精誠隨想回覆.md` — source Markdown
+- `.samples/廠商介接確認_精誠隨想回覆(from_MPK).html` — current MPK export
+- `.samples/廠商介接確認_精誠隨想回覆(from_MPE).html` — MPE export of the same source
 
-### 1.3 Workstream C — analysis only
+### 1.3 Workstream C — implemented
 
-No code changes yet. The findings and recommendations are in §4.
+The single-worker `renderAll` path, conditional Mermaid bundle, hydrator fast path, include/settings early exits, export-mode boot branch, batch dedup, CSS cache, and QuickPick copy are implemented in the working tree. The findings and recommendations are in §4.
 
 ---
 
@@ -944,49 +944,22 @@ rule and no hard-coded `1012px`.
 
 ### 3.11 B6 — Preview toolbar and command surface
 
-Current: `package.json` shows **Export HTML…** in the source editor title and the preview
-title. Target:
+Final implementation: MPK does **not** reinvent Markdown source/preview navigation. VS Code's
+built-in **Open Preview** and **Show Source** buttons remain the only navigation controls.
+MPK only adds its export action to the preview title.
 
 | Context | Title-bar actions |
 | :--- | :--- |
-| Markdown source editor | **Toggle Preview** (or **Open Preview to the Side**) only |
-| Built-in preview (`markdown.preview`) | **Show Source** + **Export HTML…** |
-| Markdown preview custom editor (`vscode.markdown.preview.editor`) | **Show Source** + **Export HTML…** |
-| Rich Markdown editor (`vscode.markdown.editor`) | **Show Source** + **Export HTML…** |
-| PlantUML standalone preview | Existing zoom/reset/export/source actions |
+| Markdown source editor | VS Code built-in **Open Preview** |
+| Built-in preview (`markdown.preview`) | VS Code built-in **Show Source** + **MPK: Export HTML…** |
+| Markdown preview custom editor (`vscode.markdown.preview.editor`) | VS Code built-in **Show Source** + **MPK: Export HTML…** |
+| Rich Markdown editor (`vscode.markdown.editor`) | VS Code built-in **Show Source** + **MPK: Export HTML…** |
+| PlantUML standalone preview | MPK zoom/reset/export/source actions |
 
-Add a wrapper command with an icon:
-
-```jsonc
-{
-  "command": "markdownPreviewKit.markdown.togglePreview",
-  "title": "Toggle Markdown Preview",
-  "category": "Markdown",
-  "icon": "$(preview)"
-}
-```
-
-Register it to delegate to the built-in command:
-
-```ts
-vscode.commands.registerCommand('markdownPreviewKit.markdown.togglePreview', () =>
-  vscode.commands.executeCommand('markdown.togglePreview'));
-```
-
-Menus:
+Menu contribution:
 
 ```jsonc
 "editor/title": [
-  {
-    "command": "markdownPreviewKit.markdown.togglePreview",
-    "when": "editorLangId =~ /^(markdown|prompt|instructions|chatagent|skill)$/ && !notebookEditorFocused",
-    "group": "navigation@1"
-  },
-  {
-    "command": "markdownPreviewKit.markdown.togglePreview",
-    "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor' || activeCustomEditorId == 'vscode.markdown.editor'",
-    "group": "navigation@1"
-  },
   {
     "command": "markdownPreviewKit.markdown.exportHtml",
     "when": "activeWebviewPanelId == 'markdown.preview' || activeCustomEditorId == 'vscode.markdown.preview.editor' || activeCustomEditorId == 'vscode.markdown.editor'",
@@ -995,20 +968,19 @@ Menus:
 ]
 ```
 
-Remove the `editorLangId =~ …` export title item. Keep Command Palette export commands
-and the source `editor/context` offline/CDN export items. The built-in
-`markdown.togglePreview` (`Shift+Cmd+V` / `Shift+Ctrl+V`) already toggles; no new
-conflicting binding.
+Keep Command Palette export commands and the source `editor/context` offline/CDN export
+items. No Markdown navigation wrapper commands are contributed.
 
-If a single toggle with a dynamic icon is preferred, contribute two commands
-(`openPreview` with `$(open-preview)`, `showSource` with `$(file-code)`) and show one per
-context. The wrapper above is simpler and matches the built-in behavior.
-
-Acceptance: source title has no export button; preview title has source + export; export
-still works from Command Palette and context menu; toggle returns to the same source editor
-and preserves cursor/scroll.
+Acceptance: source title has no export button; preview title has the built-in source action
+plus MPK export; export still works from Command Palette and context menu.
 
 ### 3.12 B7 — PlantUML/Mermaid diagram UX parity
+
+> **Final implementation note:** PlantUML defaults to `actual` (intrinsic SVG size), the
+> toolbar is icon-only with tooltips, and the manual resize rail / **Reset size** button
+> were removed. Height is controlled by `markdownPreviewKit.plantuml.maxHeight`.
+> Mermaid preview remains rendered by VS Code; MPK uses CSS to constrain its scale and
+> match the exported Mermaid error card, but the preview theme remains VS Code-owned.
 
 What Mermaid does today: full-width centered container, resizable block, optional
 `maxHeight`, controls on hover/focus, zoom out/in, reset pan/zoom, pan toggle, mouse
@@ -1156,7 +1128,7 @@ reachable and accessible.
 | `src/export/htmlStyles.ts` | New fluid layout, table wrapper CSS, diagram-card CSS, print rules, CSS layers. |
 | `src/export/exportCommand.ts` | Read `markdown.styles` and `markdown.preview.*`; pass raw-HTML/theme settings; inline user CSS; warnings. |
 | `src/preview/index.ts` | Boot preview chrome; add compatibility classes; table scroll observer. |
-| `src/preview/inlineViewer.ts` | Fit modes, icon toolbar, bottom resize rail, persistence, cross-platform events. |
+| `src/preview/inlineViewer.ts` | Fit modes, icon toolbar, zoom/pan, copy/export. |
 | `src/plantuml/markdownPlugin.ts` | Add `plantuml puml` classes and block identity for persistence. |
 | `src/extension.ts` | Register toggle command; apply shared plugins; pass preview settings. |
 | `package.json` | New settings, toggle command, revised `editor/title` conditions. |
@@ -1492,7 +1464,7 @@ CI matrix: `ubuntu-latest`, `windows-latest`, `macos-latest`.
 
 1. **Raw HTML default:** `sanitize` (recommended for parity) vs `escape` (conservative).
 2. **MPE compatibility default:** `true` for export; preview opt-in or default-on?
-3. **PlantUML `fitMode` default:** `fit` (Mermaid-like) vs `actual` (current behavior).
+3. **PlantUML `fitMode` default:** resolved to `actual` (intrinsic SVG size).
 4. **Diagram export theme:** `light` default vs `auto` from OS preference.
 5. **Table card mode:** ship as opt-in or defer.
 

@@ -101,9 +101,6 @@ export function activate(context: vscode.ExtensionContext): {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('markdownPreviewKit.markdown.togglePreview', () =>
-      vscode.commands.executeCommand('markdown.togglePreview'),
-    ),
     vscode.commands.registerCommand('markdownPreviewKit.plantuml.showPreviewToSide', async (resourceUri?: vscode.Uri) => {
       const doc = await resolveTargetPlantUmlDocument(resourceUri);
       if (doc) {

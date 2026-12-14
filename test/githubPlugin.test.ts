@@ -181,7 +181,7 @@ describe('github/markdownPlugin', () => {
       maxHeight: '',
       enableLocalIncludes: true,
       includeMaxDepth: 20,
-      fitMode: 'fit',
+      fitMode: 'actual',
     });
     expect(cfg.github).toEqual({
       alerts: false,

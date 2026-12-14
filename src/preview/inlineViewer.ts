@@ -1,15 +1,25 @@
 /**
  * Interactive chrome for inline PlantUML diagrams in the Markdown preview.
  *
- * Adds a hover toolbar (zoom, reset, copy, export), Alt/Ctrl + wheel zoom,
- * drag-to-pan when zoomed, and a bottom-right resize handle. The chrome lives
- * inside the diagram's Shadow DOM so it cannot leak styles into the preview.
+ * Adds a hover toolbar (zoom, fit, copy, export), Alt/Ctrl + wheel zoom, and
+ * drag-to-pan when zoomed. The chrome lives inside the diagram's Shadow DOM so
+ * it cannot leak styles into the preview.
  */
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 1.25;
-const RESIZE_MIN_HEIGHT = 80;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const TOOL_ICONS: Record<string, string> = {
+  'zoom-out': 'M6.5 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm3 7 3.5 3.5M4.5 6.5h4',
+  'zoom-in': 'M6.5 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm3 7 3.5 3.5M4.5 6.5h4M6.5 4.5v4',
+  reset: 'M3 8a5 5 0 1 0 1.6-3.7M3 3v2.8h2.8',
+  fit: 'M2 8h12M4.5 5.5 2 8l2.5 2.5M11.5 5.5 14 8l-2.5 2.5',
+  actual: 'M2.5 2.5h11v11h-11zM5.5 6.5h1.5v3M9 6.5h1.5v3',
+  copy: 'M5 5V2.5h8.5V11H11M2.5 5H11v8.5H2.5z',
+  export: 'M8 2v8M5 7l3 3 3-3M3 12.5h10',
+};
 
 interface ViewerState {
   readonly host: HTMLElement;
@@ -18,18 +28,12 @@ interface ViewerState {
   readonly viewport: HTMLDivElement;
   readonly stage: HTMLDivElement;
   readonly zoomLabel: HTMLSpanElement;
-  readonly resizeHandle: HTMLDivElement;
   zoom: number;
   baseWidth: number | null;
-  manualHeight: boolean;
   panning: boolean;
   panPointerId: number | null;
   panX: number;
   panY: number;
-  resizing: boolean;
-  resizePointerId: number | null;
-  resizeStartY: number;
-  resizeStartHeight: number;
 }
 
 const viewerStates = new WeakMap<HTMLElement, ViewerState>();
@@ -51,7 +55,10 @@ const SHADOW_STYLES = `
   z-index: 2;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 2px;
+  max-width: calc(100% - 12px);
   padding: 2px;
   border-radius: 4px;
   background: var(--vscode-editorWidget-background, rgba(127, 127, 127, 0.12));
@@ -69,15 +76,25 @@ const SHADOW_STYLES = `
   border: 0;
   background: transparent;
   color: var(--vscode-foreground, inherit);
-  font: inherit;
-  font-size: 11px;
-  line-height: 1;
-  padding: 3px 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border-radius: 3px;
   cursor: pointer;
 }
+.puml-tool svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
 .puml-tool:hover {
   background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.2));
+}
+.puml-tool[aria-pressed="true"] {
+  background: var(--vscode-toolbar-activeBackground, rgba(127, 127, 127, 0.24));
 }
 .puml-tool:focus-visible {
   outline: 1px solid var(--vscode-focusBorder, #007fd4);
@@ -110,30 +127,21 @@ const SHADOW_STYLES = `
   max-width: 100%;
   height: auto;
 }
-.puml-resize-handle {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 14px;
-  height: 14px;
-  cursor: ns-resize;
-  opacity: 0;
-  transition: opacity 120ms ease;
+:host([data-fit="fit"]) .puml-stage,
+:host([data-fit="actual"]) .puml-stage {
+  justify-content: center;
 }
-.puml-resize-handle::after {
-  content: '';
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  width: 0;
-  height: 0;
-  border-left: 8px solid transparent;
-  border-bottom: 8px solid var(--vscode-descriptionForeground, #888);
-  opacity: 0.7;
+:host([data-fit="fit"]) .puml-stage svg {
+  width: 100%;
+  max-width: 100%;
 }
-.puml-viewer:hover .puml-resize-handle,
-.puml-viewer:focus-within .puml-resize-handle {
-  opacity: 1;
+:host([data-fit="actual"]) .puml-stage svg {
+  width: auto;
+  max-width: 100%;
+}
+:host([data-fit="stretch"]) .puml-stage svg {
+  width: 100%;
+  max-width: none;
 }
 .puml-error {
   margin: 0;
@@ -198,11 +206,30 @@ function isStandalone(doc: Document): boolean {
   );
 }
 
+function createToolIcon(doc: Document, pathData: string): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.4');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+
+  const path = doc.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', pathData);
+  svg.appendChild(path);
+  return svg;
+}
+
 function createToolButton(
   doc: Document,
   action: string,
-  label: string,
   title: string,
+  pressed?: boolean,
 ): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
@@ -210,7 +237,10 @@ function createToolButton(
   button.setAttribute('data-action', action);
   button.setAttribute('title', title);
   button.setAttribute('aria-label', title);
-  button.textContent = label;
+  if (pressed !== undefined) {
+    button.setAttribute('aria-pressed', String(pressed));
+  }
+  button.appendChild(createToolIcon(doc, TOOL_ICONS[action] ?? ''));
   return button;
 }
 
@@ -228,13 +258,20 @@ function createViewer(host: HTMLElement, shadow: ShadowRoot, doc: Document): Vie
   zoomLabel.setAttribute('aria-live', 'polite');
   zoomLabel.textContent = '100%';
 
+  const fitMode = host.dataset.fit ?? 'actual';
+  if (!host.dataset.fit) {
+    host.dataset.fit = fitMode;
+  }
+
   toolbar.append(
-    createToolButton(doc, 'zoom-out', '−', 'Zoom out'),
+    createToolButton(doc, 'zoom-out', 'Zoom out'),
     zoomLabel,
-    createToolButton(doc, 'zoom-in', '+', 'Zoom in'),
-    createToolButton(doc, 'reset', 'Reset', 'Reset zoom'),
-    createToolButton(doc, 'copy', 'Copy', 'Copy PlantUML source'),
-    createToolButton(doc, 'export', 'SVG', 'Export SVG'),
+    createToolButton(doc, 'zoom-in', 'Zoom in'),
+    createToolButton(doc, 'reset', 'Reset zoom'),
+    createToolButton(doc, 'fit', 'Fit width', fitMode === 'fit'),
+    createToolButton(doc, 'actual', 'Actual size', fitMode === 'actual'),
+    createToolButton(doc, 'copy', 'Copy PlantUML source'),
+    createToolButton(doc, 'export', 'Export SVG'),
   );
 
   const viewport = doc.createElement('div');
@@ -244,12 +281,7 @@ function createViewer(host: HTMLElement, shadow: ShadowRoot, doc: Document): Vie
   stage.className = 'puml-stage';
   viewport.appendChild(stage);
 
-  const resizeHandle = doc.createElement('div');
-  resizeHandle.className = 'puml-resize-handle';
-  resizeHandle.setAttribute('title', 'Drag to resize');
-  resizeHandle.setAttribute('aria-hidden', 'true');
-
-  viewer.append(toolbar, viewport, resizeHandle);
+  viewer.append(toolbar, viewport);
   shadow.appendChild(viewer);
 
   const state: ViewerState = {
@@ -259,18 +291,12 @@ function createViewer(host: HTMLElement, shadow: ShadowRoot, doc: Document): Vie
     viewport,
     stage,
     zoomLabel,
-    resizeHandle,
     zoom: 1,
     baseWidth: null,
-    manualHeight: false,
     panning: false,
     panPointerId: null,
     panX: 0,
     panY: 0,
-    resizing: false,
-    resizePointerId: null,
-    resizeStartY: 0,
-    resizeStartHeight: 0,
   };
 
   wireViewerEvents(state);
@@ -278,7 +304,7 @@ function createViewer(host: HTMLElement, shadow: ShadowRoot, doc: Document): Vie
 }
 
 function wireViewerEvents(state: ViewerState): void {
-  const { host, toolbar, viewport, resizeHandle } = state;
+  const { host, toolbar, viewport } = state;
   const doc = host.ownerDocument;
 
   toolbar.addEventListener('click', (event) => {
@@ -297,6 +323,10 @@ function wireViewerEvents(state: ViewerState): void {
       applyZoom(host, state.zoom / ZOOM_STEP);
     } else if (action === 'reset') {
       applyZoom(host, 1);
+    } else if (action === 'fit') {
+      applyFitMode(host, 'fit');
+    } else if (action === 'actual') {
+      applyFitMode(host, 'actual');
     } else if (action === 'copy') {
       void copySource(host, button as HTMLButtonElement);
     } else if (action === 'export') {
@@ -351,40 +381,6 @@ function wireViewerEvents(state: ViewerState): void {
   viewport.addEventListener('pointerup', endPan);
   viewport.addEventListener('pointercancel', endPan);
 
-  resizeHandle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
-      return;
-    }
-    state.resizing = true;
-    state.resizePointerId = event.pointerId;
-    state.resizeStartY = event.clientY;
-    state.resizeStartHeight = viewport.clientHeight || RESIZE_MIN_HEIGHT;
-    state.manualHeight = true;
-    resizeHandle.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-
-  resizeHandle.addEventListener('pointermove', (event) => {
-    if (!state.resizing || event.pointerId !== state.resizePointerId) {
-      return;
-    }
-    const next = Math.max(
-      RESIZE_MIN_HEIGHT,
-      state.resizeStartHeight + (event.clientY - state.resizeStartY),
-    );
-    viewport.style.height = `${Math.round(next)}px`;
-  });
-
-  const endResize = (event: PointerEvent): void => {
-    if (event.pointerId !== state.resizePointerId) {
-      return;
-    }
-    state.resizing = false;
-    state.resizePointerId = null;
-  };
-  resizeHandle.addEventListener('pointerup', endResize);
-  resizeHandle.addEventListener('pointercancel', endResize);
-
   doc.defaultView?.addEventListener('resize', () => {
     if (state.zoom > 1) {
       state.baseWidth = null;
@@ -430,6 +426,38 @@ function applyZoom(host: HTMLElement, nextZoom: number): void {
   state.viewport.classList.toggle('is-zoomed', zoom > 1.001);
 }
 
+function updateFitButtons(state: ViewerState): void {
+  const mode = state.host.dataset.fit ?? 'fit';
+  for (const button of state.toolbar.querySelectorAll<HTMLButtonElement>(
+    'button[data-action="fit"], button[data-action="actual"]',
+  )) {
+    button.setAttribute(
+      'aria-pressed',
+      String(button.getAttribute('data-action') === mode),
+    );
+  }
+}
+
+function applyFitMode(host: HTMLElement, mode: 'fit' | 'actual'): void {
+  host.dataset.fit = mode;
+  const state = viewerStates.get(host);
+  if (!state) {
+    return;
+  }
+
+  const svg = state.stage.querySelector<SVGSVGElement>('svg');
+  if (svg) {
+    svg.style.removeProperty('width');
+    svg.style.removeProperty('max-width');
+    svg.style.removeProperty('height');
+  }
+  state.zoom = 1;
+  state.baseWidth = null;
+  state.zoomLabel.textContent = '100%';
+  state.viewport.classList.remove('is-zoomed');
+  updateFitButtons(state);
+}
+
 function decodeSource(host: HTMLElement): string | null {
   const raw = host.getAttribute('data-source');
   if (!raw) {
@@ -448,10 +476,13 @@ function decodeSource(host: HTMLElement): string | null {
 }
 
 function flashButton(button: HTMLButtonElement, text: string): void {
-  const original = button.textContent ?? '';
-  button.textContent = text;
+  const originalTitle = button.getAttribute('title') ?? '';
+  const originalLabel = button.getAttribute('aria-label') ?? '';
+  button.setAttribute('title', text);
+  button.setAttribute('aria-label', text);
   setTimeout(() => {
-    button.textContent = original;
+    button.setAttribute('title', originalTitle);
+    button.setAttribute('aria-label', originalLabel);
   }, 1200);
 }
 
@@ -549,10 +580,10 @@ export function refreshViewer(host: HTMLElement): void {
     return;
   }
 
-  if (!state.manualHeight) {
-    const maxHeight = host.getAttribute('data-max-height') ?? '';
-    state.viewport.style.maxHeight = maxHeight;
-  }
+  updateFitButtons(state);
+
+  const maxHeight = host.getAttribute('data-max-height') ?? '';
+  state.viewport.style.maxHeight = maxHeight;
 
   const zoom = state.zoom;
   state.baseWidth = null;

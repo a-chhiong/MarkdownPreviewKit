@@ -8,6 +8,7 @@ import {
   applyPlantUmlPlugin,
   type PlantUmlBlockPayload,
 } from '../plantuml/markdownPlugin';
+import { applyDiffPlugin } from './diffPlugin';
 import { applyHeadingAnchorsPlugin } from './headingAnchors';
 import { applyTableWrapperPlugin } from './tablePlugin';
 
@@ -65,6 +66,8 @@ export function applySharedMarkdownPlugins(
       : undefined,
     renderBlock: options.renderPlantUmlBlock,
   });
+
+  applyDiffPlugin(md);
 
   if (options.mermaidIncludes !== false) {
     applyMermaidIncludePlugin(md, {

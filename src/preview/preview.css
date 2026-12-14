@@ -6,8 +6,8 @@
   --mpk-code-bg: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.1));
   --mpk-link: var(--vscode-textLink-foreground, #0969da);
   --mpk-font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-  --mpk-font-size: 16px;
-  --mpk-line-height: 1.6;
+  --mpk-font-size: 14px;
+  --mpk-line-height: 1.5;
   --mpk-content-max-width: 1680px;
   --mpk-page-pad-inline: clamp(0.25rem, 5vw - 2rem, 4rem);
 }
@@ -17,6 +17,14 @@
   margin: 1em 0;
   color: var(--vscode-descriptionForeground, inherit);
   font-style: italic;
+}
+
+body[data-mpk-mode="preview"] .puml-preview {
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+  border-radius: 6px;
+  background: var(--vscode-editor-background, transparent);
 }
 
 /* GitHub Alerts */
@@ -121,10 +129,51 @@ ul.task-list-container {
   padding-left: 1.5em;
 }
 
-.task-list-item-checkbox {
-  vertical-align: middle;
-  accent-color: var(--vscode-focusBorder, #0969da);
+input.task-list-item-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #57606a;
+  border-radius: 3px;
+  background: #ffffff;
+  vertical-align: -3px;
   cursor: default;
+  opacity: 1;
+  transition: background-color 80ms ease, border-color 80ms ease;
+}
+
+input.task-list-item-checkbox:disabled {
+  opacity: 1;
+}
+
+input.task-list-item-checkbox:checked {
+  border-color: #0969da;
+  background-color: #0969da;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 14px 14px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+input.task-list-item-checkbox:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, #0969da);
+  outline-offset: 1px;
+}
+
+body.vscode-dark input.task-list-item-checkbox,
+body.vscode-high-contrast:not(.vscode-high-contrast-light) input.task-list-item-checkbox,
+:root[data-mpk-theme="dark"] input.task-list-item-checkbox {
+  border-color: #8b949e;
+  background-color: #0d1117;
+}
+
+body.vscode-dark input.task-list-item-checkbox:checked,
+body.vscode-high-contrast:not(.vscode-high-contrast-light) input.task-list-item-checkbox:checked,
+:root[data-mpk-theme="dark"] input.task-list-item-checkbox:checked {
+  border-color: #1f6feb;
+  background-color: #1f6feb;
 }
 
 ul.task-list-container > .task-list-item .task-list-item-checkbox {
@@ -133,6 +182,78 @@ ul.task-list-container > .task-list-item .task-list-item-checkbox {
 
 ol.task-list-container > .task-list-item .task-list-item-checkbox {
   margin: 0 0.4em 0.15em 0;
+}
+
+/* Mermaid preview compromise: constrain scale and align error styling with export */
+body[data-mpk-mode="preview"] .mermaid-wrapper {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+body[data-mpk-mode="preview"] .mermaid-content {
+  display: flex;
+  justify-content: center;
+}
+
+body[data-mpk-mode="preview"] .mermaid svg,
+body[data-mpk-mode="preview"] .mermaid-content svg {
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  margin-inline: auto;
+}
+
+body[data-mpk-mode="preview"] pre.mermaid-error {
+  margin: 1em 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #be1100;
+  border-radius: 6px;
+  background: rgba(190, 17, 0, 0.08);
+  color: #b31d28;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+body[data-mpk-mode="preview"] pre.mermaid-error::before {
+  content: "Mermaid render error";
+  display: block;
+  margin-bottom: 0.5rem;
+  font-family: var(--vscode-font-family, system-ui, sans-serif);
+  font-weight: 600;
+}
+
+/* Diff code blocks */
+.markdown-body pre.mpk-diff {
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  border-radius: 3px;
+  background: var(--mpk-code-bg, var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.1)));
+}
+
+.markdown-body .mpk-diff code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mpk-diff-add {
+  display: block;
+  background: rgba(46, 160, 67, 0.16);
+}
+
+.mpk-diff-del {
+  display: block;
+  background: rgba(248, 81, 73, 0.16);
+}
+
+.mpk-diff-hunk {
+  display: block;
+  color: var(--mpk-muted, var(--vscode-descriptionForeground, inherit));
 }
 
 /* Footnotes */
@@ -180,17 +301,11 @@ body[data-mpk-mode="standalone"] .mpk-diagram-card {
   scroll-margin-top: 1.5rem;
 }
 
-body.mpk-resizing,
-body.mpk-resizing * {
-  user-select: none;
-  cursor: ns-resize;
-}
-
 /* Responsive Markdown tables */
 .mpk-table-frame {
   position: relative;
   max-width: 100%;
-  margin: 1em 0;
+  margin: 0 0 0.7em;
 }
 
 .mpk-table-scroll {
@@ -199,14 +314,41 @@ body.mpk-resizing * {
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
+  /* Keep the thin scrollbar's layout space reserved so showing it never
+     reflows or squeezes the table. The thumb stays transparent until hover. */
   scrollbar-width: thin;
-  scrollbar-gutter: auto;
-  border: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
-  border-radius: 8px;
-  background: var(--mpk-page-bg, var(--vscode-editor-background, transparent));
-  box-shadow:
-    inset 18px 0 18px -18px rgba(0, 0, 0, 0.22),
-    inset -18px 0 18px -18px rgba(0, 0, 0, 0.22);
+  scrollbar-color: transparent transparent;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.mpk-table-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.mpk-table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mpk-table-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
+.mpk-table-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+}
+
+.mpk-table-frame:hover .mpk-table-scroll,
+.mpk-table-frame:focus-within .mpk-table-scroll {
+  scrollbar-color: var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35))) transparent;
+}
+
+.mpk-table-frame:hover .mpk-table-scroll::-webkit-scrollbar-thumb,
+.mpk-table-frame:focus-within .mpk-table-scroll::-webkit-scrollbar-thumb {
+  background: var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
 }
 
 .mpk-table-scroll:focus-visible {
@@ -226,13 +368,18 @@ body.mpk-resizing * {
 
 .mpk-table-scroll > table th,
 .mpk-table-scroll > table td {
-  padding: 6px 13px;
-  border: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  padding: 5px 10px;
+  border: 0;
   vertical-align: top;
 }
 
-.mpk-table-wide .mpk-table-scroll {
-  scrollbar-gutter: stable;
+.mpk-table-scroll > table th {
+  text-align: left;
+  border-bottom: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+}
+
+.mpk-table-scroll > table > tbody > tr + tr > td {
+  border-top: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
 }
 
 .mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
@@ -242,10 +389,6 @@ body.mpk-resizing * {
   z-index: 1;
   background: var(--mpk-page-bg, var(--vscode-editor-background, transparent));
   box-shadow: 1px 0 0 var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
-}
-
-.mpk-table-wide .mpk-table-scroll > table > tbody > tr:nth-child(2n) > td:first-child {
-  background: var(--mpk-code-bg, var(--vscode-textCodeBlock-background, transparent));
 }
 
 @media print {

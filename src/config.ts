@@ -61,12 +61,12 @@ export const DEFAULT_FONT_FAMILY =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"';
 
 export const DEFAULT_MARKDOWN_PREVIEW_SETTINGS: MarkdownPreviewSettings = {
-  breaks: false,
+  breaks: true,
   linkify: true,
   typographer: false,
   fontFamily: DEFAULT_FONT_FAMILY,
-  fontSize: 16,
-  lineHeight: 1.6,
+  fontSize: 14,
+  lineHeight: 1.5,
   frontMatter: 'hide',
   styles: [],
 };
@@ -81,7 +81,7 @@ export const DEFAULT_CONFIG: MarkdownPreviewKitConfig = {
     maxHeight: '',
     enableLocalIncludes: true,
     includeMaxDepth: 8,
-    fitMode: 'fit',
+    fitMode: 'actual',
   },
   github: {
     alerts: true,

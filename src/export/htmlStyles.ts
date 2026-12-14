@@ -97,8 +97,8 @@ export const EXPORT_BASE_CSS = `
   --mpk-content-max-width: 1680px;
   --mpk-page-pad-inline: clamp(0.25rem, 5vw - 2rem, 4rem);
   --mpk-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --mpk-font-size: 16px;
-  --mpk-line-height: 1.6;
+  --mpk-font-size: 14px;
+  --mpk-line-height: 1.5;
 }
 
 :root[data-mpk-theme="dark"] {
@@ -145,7 +145,7 @@ body {
 
 .mpk-export-page {
   width: 100%;
-  padding-block: clamp(1rem, 2vw, 2rem) clamp(2rem, 3vw, 3rem);
+  padding-block: 14px clamp(2rem, 3vw, 3rem);
 }
 
 /*
@@ -171,12 +171,12 @@ body {
 .mpk-plantuml,
 .mpk-mermaid {
   display: block;
-  margin: 1.25em 0;
-  padding: 0.75rem 0;
+  margin: 1em 0;
+  padding: 0;
   overflow-x: auto;
-  border: 1px solid var(--mpk-border);
-  border-radius: 8px;
-  background: var(--mpk-page-bg);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   text-align: center;
 }
 
@@ -300,7 +300,7 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
 .mpk-table-frame {
   position: relative;
   max-width: 100%;
-  margin: 1em 0;
+  margin: 0 0 0.7em;
 }
 
 .mpk-table-scroll {
@@ -309,14 +309,41 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
+  /* Keep the thin scrollbar's layout space reserved so showing it never
+     reflows or squeezes the table. The thumb stays transparent until hover. */
   scrollbar-width: thin;
-  scrollbar-gutter: auto;
-  border: 1px solid var(--mpk-border);
-  border-radius: 8px;
-  background: var(--mpk-page-bg);
-  box-shadow:
-    inset 18px 0 18px -18px rgba(0, 0, 0, 0.22),
-    inset -18px 0 18px -18px rgba(0, 0, 0, 0.22);
+  scrollbar-color: transparent transparent;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.mpk-table-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.mpk-table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mpk-table-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
+.mpk-table-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+}
+
+.mpk-table-frame:hover .mpk-table-scroll,
+.mpk-table-frame:focus-within .mpk-table-scroll {
+  scrollbar-color: var(--mpk-border) transparent;
+}
+
+.mpk-table-frame:hover .mpk-table-scroll::-webkit-scrollbar-thumb,
+.mpk-table-frame:focus-within .mpk-table-scroll::-webkit-scrollbar-thumb {
+  background: var(--mpk-border);
 }
 
 .mpk-table-scroll:focus-visible {
@@ -336,13 +363,18 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
 
 .mpk-table-scroll > table th,
 .mpk-table-scroll > table td {
-  padding: 6px 13px;
-  border: 1px solid var(--mpk-border);
+  padding: 5px 10px;
+  border: 0;
   vertical-align: top;
 }
 
-.mpk-table-wide .mpk-table-scroll {
-  scrollbar-gutter: stable;
+.mpk-table-scroll > table th {
+  text-align: left;
+  border-bottom: 1px solid var(--mpk-border);
+}
+
+.mpk-table-scroll > table > tbody > tr + tr > td {
+  border-top: 1px solid var(--mpk-border);
 }
 
 .mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
@@ -354,20 +386,10 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
   box-shadow: 1px 0 0 var(--mpk-border);
 }
 
-.mpk-table-wide .mpk-table-scroll > table > tbody > tr:nth-child(2n) > td:first-child {
-  background: var(--mpk-code-bg);
-}
-
 @media (max-width: 640px) {
   .mpk-table-scroll > table th,
   .mpk-table-scroll > table td {
     padding: 0.4rem 0.55rem;
-  }
-
-  .mpk-plantuml,
-  .mpk-mermaid {
-    padding: 0.25rem 0;
-    border-radius: 4px;
   }
 }
 
@@ -419,13 +441,13 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
   --mpk-body-muted: #59636e;
   --mpk-body-border: #d1d9e0;
   --mpk-body-border-muted: #d8dee4;
-  --mpk-body-code-bg: #f6f8fa;
+  --mpk-body-code-bg: #f3f3f3;
   --mpk-body-link: #0969da;
   color: var(--mpk-body-fg);
   background: var(--mpk-body-bg);
   font-family: var(--mpk-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
-  font-size: var(--mpk-font-size, 16px);
-  line-height: var(--mpk-line-height, 1.6);
+  font-size: var(--mpk-font-size, 14px);
+  line-height: var(--mpk-line-height, 1.5);
   word-wrap: break-word;
 }
 
@@ -435,7 +457,7 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
   --mpk-body-muted: #9198a1;
   --mpk-body-border: #3d444d;
   --mpk-body-border-muted: #30363d;
-  --mpk-body-code-bg: #151b23;
+  --mpk-body-code-bg: #2b2b2b;
   --mpk-body-link: #4493f8;
 }
 
@@ -446,7 +468,7 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
     --mpk-body-muted: #9198a1;
     --mpk-body-border: #3d444d;
     --mpk-body-border-muted: #30363d;
-    --mpk-body-code-bg: #151b23;
+    --mpk-body-code-bg: #2b2b2b;
     --mpk-body-link: #4493f8;
   }
 }
@@ -459,10 +481,14 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
 .markdown-body sub { bottom: -0.25em; }
 .markdown-body sup { top: -0.5em; }
 
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
 .markdown-body h1, .markdown-body h2, .markdown-body h3,
 .markdown-body h4, .markdown-body h5, .markdown-body h6 {
-  margin-top: 1.5em;
-  margin-bottom: 0.5em;
+  margin-top: 24px;
+  margin-bottom: 16px;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -476,7 +502,10 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
 
 .markdown-body p, .markdown-body blockquote, .markdown-body ul,
 .markdown-body ol, .markdown-body dl, .markdown-body table,
-.markdown-body pre, .markdown-body details { margin-top: 0; margin-bottom: 1em; }
+.markdown-body pre, .markdown-body details { margin-top: 0; margin-bottom: 16px; }
+
+.markdown-body ul, .markdown-body ol { margin-bottom: 0.7em; }
+.markdown-body table { margin-bottom: 0.7em; }
 
 .markdown-body blockquote {
   margin-left: 0;
@@ -513,33 +542,41 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
 }
 
 .markdown-body table th, .markdown-body table td {
-  padding: 6px 13px;
-  border: 1px solid var(--mpk-body-border);
+  padding: 5px 10px;
+  border: 0;
 }
 
-.markdown-body table th { font-weight: 600; }
-.markdown-body table tr { background: var(--mpk-body-bg); border-top: 1px solid var(--mpk-body-border-muted); }
-.markdown-body table tr:nth-child(2n) { background: var(--mpk-body-code-bg); }
+.markdown-body table th {
+  text-align: left;
+  border-bottom: 1px solid var(--mpk-body-border);
+  font-weight: 600;
+}
+
+.markdown-body table > tbody > tr + tr > td {
+  border-top: 1px solid var(--mpk-body-border);
+}
 
 .markdown-body img { max-width: 100%; box-sizing: content-box; }
 
 .markdown-body code, .markdown-body tt {
   padding: 0.2em 0.4em;
   margin: 0;
-  font-size: 85%;
+  font-size: 1em;
+  line-height: 1.357em;
   white-space: break-spaces;
   background: var(--mpk-body-code-bg);
-  border-radius: 6px;
+  border-radius: 3px;
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 .markdown-body pre {
-  padding: 1em;
+  padding: 16px;
   overflow: auto;
-  font-size: 85%;
-  line-height: 1.45;
+  font-size: 1em;
+  line-height: 1.357em;
   background: var(--mpk-body-code-bg);
-  border-radius: 6px;
+  border: 1px solid var(--mpk-body-border);
+  border-radius: 3px;
   word-wrap: normal;
 }
 

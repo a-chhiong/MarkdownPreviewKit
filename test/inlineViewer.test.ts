@@ -32,8 +32,14 @@ describe('inline PlantUML viewer', () => {
     const shadow = host.shadowRoot;
 
     expect(shadow?.querySelector('.puml-viewer')).not.toBeNull();
-    expect(shadow?.querySelector('button[data-action="zoom-in"]')).not.toBeNull();
-    expect(shadow?.querySelector('button[data-action="copy"]')).not.toBeNull();
+    const zoomInButton = shadow?.querySelector<HTMLButtonElement>(
+      'button[data-action="zoom-in"]',
+    );
+    expect(zoomInButton).not.toBeNull();
+    expect(zoomInButton?.querySelector('svg')).not.toBeNull();
+    expect(zoomInButton?.textContent).toBe('');
+    expect(zoomInButton?.getAttribute('title')).toBe('Zoom in');
+    expect(shadow?.querySelector('button[data-action="copy"] svg')).not.toBeNull();
     expect(shadow?.querySelector('.puml-zoom')?.textContent).toBe('100%');
 
     click(host, 'zoom-in');
@@ -43,6 +49,27 @@ describe('inline PlantUML viewer', () => {
     click(host, 'reset');
     expect(shadow?.querySelector('.puml-zoom')?.textContent).toBe('100%');
     expect(svg.style.width).toBe('');
+  });
+
+  it('toggles fit and actual modes without manual resize controls', () => {
+    const { host } = setup();
+    const shadow = host.shadowRoot;
+
+    expect(host.dataset.fit).toBe('actual');
+    expect(
+      shadow?.querySelector('button[data-action="actual"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(shadow?.querySelector('button[data-action="reset-size"]')).toBeNull();
+    expect(shadow?.querySelector('.puml-resize-rail')).toBeNull();
+
+    click(host, 'fit');
+    expect(host.dataset.fit).toBe('fit');
+    expect(
+      shadow?.querySelector('button[data-action="fit"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    click(host, 'actual');
+    expect(host.dataset.fit).toBe('actual');
   });
 
   it('applies the configured max-height to the viewport', () => {

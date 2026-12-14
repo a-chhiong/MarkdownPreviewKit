@@ -15,46 +15,46 @@ const packageJson = JSON.parse(
     commands: Array<{ command: string }>;
     menus: { 'editor/title': MenuItem[] };
     configuration: { properties: Record<string, { default?: unknown }> };
+    configurationDefaults: Record<string, unknown>;
   };
 };
 
 describe('editor title menus', () => {
   const titleMenus = packageJson.contributes.menus['editor/title'];
 
-  it('shows preview toggle, not export, for Markdown source editors', () => {
+  it('leaves Markdown source navigation to VS Code built-ins', () => {
     const sourceItems = titleMenus.filter(
       (item) =>
         item.command?.startsWith('markdownPreviewKit.markdown.') &&
         item.when?.includes('editorLangId'),
     );
-    expect(sourceItems).toHaveLength(1);
-    expect(sourceItems[0]?.command).toBe('markdownPreviewKit.markdown.togglePreview');
+    expect(sourceItems).toHaveLength(0);
   });
 
-  it('shows source toggle and export in preview contexts', () => {
+  it('adds only the export action in Markdown preview contexts', () => {
     const previewItems = titleMenus.filter(
       (item) =>
         item.command?.startsWith('markdownPreviewKit.markdown.') &&
-        item.when?.includes('activeWebviewPanelId'),
+        (item.when?.includes('activeWebviewPanelId ==') ||
+          item.when?.includes('activeCustomEditorId ==')),
     );
-    expect(previewItems.map((item) => item.command).sort()).toEqual([
+    expect(previewItems.map((item) => item.command)).toEqual([
       'markdownPreviewKit.markdown.exportHtml',
-      'markdownPreviewKit.markdown.togglePreview',
     ]);
-    expect(previewItems.every((item) => item.when?.includes('vscode.markdown.editor'))).toBe(
-      true,
-    );
+    expect(previewItems[0]?.when).toContain('vscode.markdown.editor');
   });
 
-  it('contributes the toggle command and safe export defaults', () => {
-    expect(
-      packageJson.contributes.commands.some(
-        (command) => command.command === 'markdownPreviewKit.markdown.togglePreview',
-      ),
-    ).toBe(true);
+  it('does not reinvent Markdown navigation commands and keeps safe defaults', () => {
+    const commands = packageJson.contributes.commands.map((command) => command.command);
+    expect(commands).not.toContain('markdownPreviewKit.markdown.showPreview');
+    expect(commands).not.toContain('markdownPreviewKit.markdown.showSource');
+    expect(commands).toContain('markdownPreviewKit.markdown.exportHtml');
     const properties = packageJson.contributes.configuration.properties;
     expect(properties['markdownPreviewKit.export.rawHtml']?.default).toBe('sanitize');
     expect(properties['markdownPreviewKit.export.theme']?.default).toBe('light');
-    expect(properties['markdownPreviewKit.plantuml.fitMode']?.default).toBe('fit');
+    expect(properties['markdownPreviewKit.plantuml.fitMode']?.default).toBe('actual');
+    expect(packageJson.contributes.configurationDefaults['markdown.preview.breaks']).toBe(
+      true,
+    );
   });
 });

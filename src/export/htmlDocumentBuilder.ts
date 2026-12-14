@@ -297,7 +297,7 @@ export function collectImageSources(markdown: string): string[] {
 export function replacePlantUmlPlaceholders(
   html: string,
   rendered: readonly RenderedPlantUmlBlock[],
-  fitMode: PlantUmlFitMode = 'fit',
+  fitMode: PlantUmlFitMode = 'actual',
   mpeCompat = true,
 ): string {
   const classes = mpeCompat ? 'mpk-plantuml plantuml puml' : 'mpk-plantuml';
@@ -423,11 +423,11 @@ function renderDocumentVariables(options: BuildExportHtmlOptions): string {
   const fontSize =
     typeof options.fontSize === 'number'
       ? `${options.fontSize}px`
-      : sanitizeCssValue(options.fontSize ?? '16px');
+      : sanitizeCssValue(options.fontSize ?? '14px');
   const lineHeight =
     typeof options.lineHeight === 'number'
       ? String(options.lineHeight)
-      : sanitizeCssValue(options.lineHeight ?? '1.6');
+      : sanitizeCssValue(options.lineHeight ?? '1.5');
 
   return `:root {
   --mpk-content-max-width: ${maxWidth};

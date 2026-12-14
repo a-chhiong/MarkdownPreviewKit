@@ -272,6 +272,29 @@ describe('htmlExporter', () => {
     expect(allowed.html).toContain('<kbd>Ctrl</kbd>');
   });
 
+  it('honors markdown.preview.breaks for soft line breaks in blockquotes', () => {
+    const options = {
+      mode: 'offline' as const,
+      markdown: '> 測試\n> 在測試',
+      document: { scheme: 'untitled', fsPath: '', uriString: 'untitled:Untitled-1' },
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    };
+
+    const hardBreaks = renderMarkdownForExport({
+      ...options,
+      preview: { ...DEFAULT_MARKDOWN_PREVIEW_SETTINGS, breaks: true },
+    });
+    expect(hardBreaks.html).toContain('測試<br>');
+    expect(hardBreaks.html).toContain('在測試');
+
+    const softBreaks = renderMarkdownForExport({
+      ...options,
+      preview: { ...DEFAULT_MARKDOWN_PREVIEW_SETTINGS, breaks: false },
+    });
+    expect(softBreaks.html).not.toContain('<br>');
+  });
+
   it('honors markdown.preview.frontMatter modes', () => {
     const options = {
       mode: 'offline' as const,

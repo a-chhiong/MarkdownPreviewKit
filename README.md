@@ -21,7 +21,7 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | **Offline Engine** | Bundled `@plantuml/core` (TeaVM) + pure-JS Graphviz (`wasm2js`); no Java, Graphviz binary, Wasm, or network calls. |
 | **`Strict` Preview Security** | Runs under VS Code's default `Strict` CSP with no `'unsafe-eval'` or `'wasm-unsafe-eval'`. |
 | **Shadow DOM `<svg>`** | Inline vector output with text selection, `Ctrl+F` / `Cmd+F` search, clickable `[[...]]` links, and isolated `<defs>`/`<style>`. |
-| **Inline Diagram Viewer** | Hover toolbar with zoom in/out/reset, **Copy** PlantUML source, and **Export SVG**. `Alt`/`Ctrl` + wheel zooms, drag to pan when zoomed, and drag the bottom-right corner to resize. |
+| **Inline Diagram Viewer** | Hover toolbar with icon buttons and tooltips for zoom in/out/reset, **Fit** / **Actual** size, **Copy** PlantUML source, and **Export SVG**. `Alt`/`Ctrl` + wheel zooms and drag to pan when zoomed. Diagram height is controlled by `markdownPreviewKit.plantuml.maxHeight`. |
 | **Live Theme Switching** | Adapts to Light, Dark, and High-Contrast (Dark & Light) themes (`!theme` > `defaultTheme` > `autoDarkMode`). |
 | **Local `!include` & Refresh** | Workspace-confined `!include*`, `!includesub`, and `!theme ... from` resolution with auto-refresh on `.puml` edits. Unicode/CJK file and directory names are supported on macOS, Windows, and Linux. |
 
@@ -39,7 +39,7 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | Feature | Details |
 | --- | --- |
 | **Alerts** | `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, and `[!CAUTION]` callouts with inline SVG Octicons and theme styling. |
-| **Task Lists** | `- [ ]` / `- [x]` and ordered task items rendered as checkboxes aligned with your editor focus accent color. |
+| **Task Lists** | `- [ ]` / `- [x]` and ordered task items rendered as GitHub-style checkboxes: visible gray borders, vibrant blue checked state, and a white tick. |
 | **Footnotes** | `[^1]` inline references and `[^1]: ...` definitions with back-reference navigation. |
 | **Emoji Shortcodes** | Expands `:rocket:`, `:+1:`, etc. to Unicode emoji while preserving ASCII emoticons (`:)`) and URLs. |
 
@@ -93,7 +93,8 @@ All PlantUML and GitHub Markdown features can be toggled individually via `markd
 | `markdownPreviewKit.plantuml.enabled` | `boolean` | `true` | Enable offline rendering for PlantUML fenced code blocks. |
 | `markdownPreviewKit.plantuml.fenceLanguages` | `string[]` | `["plantuml", "puml"]` | Fenced code block language identifiers rendered as PlantUML diagrams. |
 | `markdownPreviewKit.plantuml.maxSvgSize` | `number` | `8192` | Maximum allowed SVG width/height in pixels before failing safely (`0` disables the limit). |
-| `markdownPreviewKit.plantuml.maxHeight` | `string` | `""` | CSS `max-height` for inline diagrams in the Markdown preview (for example `400px` or `50vh`). Empty means unlimited; the viewer can still be resized by dragging its corner. |
+| `markdownPreviewKit.plantuml.maxHeight` | `string` | `""` | CSS `max-height` for inline diagrams in the Markdown preview (for example `400px` or `50vh`). Empty means unlimited. |
+| `markdownPreviewKit.plantuml.fitMode` | `string` | `"actual"` | How diagrams fill their block: `actual` keeps the intrinsic SVG size (default), `fit` scales to the available width, and `stretch` always fills the width. |
 | `markdownPreviewKit.plantuml.defaultTheme` | `string` | `""` | Fallback `!theme` applied when a diagram has no explicit `!theme` directive. |
 | `markdownPreviewKit.plantuml.autoDarkMode` | `boolean` | `true` | Automatically render in dark mode when VS Code uses a dark or high-contrast dark theme. |
 | `markdownPreviewKit.plantuml.enableLocalIncludes` | `boolean` | `true` | Resolve local `!include*` and `!theme ... from` directives inside the workspace boundary. |
@@ -108,25 +109,39 @@ All PlantUML and GitHub Markdown features can be toggled individually via `markd
 | `markdownPreviewKit.github.footnotes` | `boolean` | `true` | Render Markdown footnotes (`[^1]` and `[^1]: ...`). |
 | `markdownPreviewKit.github.emoji` | `boolean` | `true` | Render `:shortcode:` GitHub emojis without converting ASCII emoticons like `:)`. |
 
+### Export Settings
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `markdownPreviewKit.export.rawHtml` | `string` | `"sanitize"` | `sanitize` keeps safe author HTML/CSS (wrappers, anchors, tables, `<style>` blocks) and removes scripts, event handlers, iframes, and unsafe CSS. `escape` shows raw HTML as text. |
+| `markdownPreviewKit.export.maxWidth` | `string` | `""` | Maximum exported content width (`1680px`, `80rem`, `none`, …). Empty uses the fluid 1680px default. |
+| `markdownPreviewKit.export.theme` | `string` | `"light"` | Export color theme: `light`, `dark`, or `auto` (current VS Code theme at export time). Diagram colors are baked into the exported SVG. |
+| `markdownPreviewKit.compat.mpeDom` | `boolean` | `true` | Add Markdown Preview Enhanced-compatible classes (`body[for="html-export"]`, `.markdown-preview`, `.crossnote`, `.puml`) to exported HTML. The built-in preview always uses the aliases. |
+
+Exports also honor VS Code's standard `markdown.preview.breaks`, `markdown.preview.linkify`, `markdown.preview.typographer`, `markdown.preview.frontMatter`, `markdown.preview.fontFamily`, `markdown.preview.fontSize`, and `markdown.preview.lineHeight` settings. MPK contributes `markdown.preview.breaks: true` by default, so soft line breaks inside paragraphs/blockquotes render as separate lines like MPE; set it to `false` for CommonMark's space-joining behavior. Local `markdown.styles` files are read, sanitized, and inlined; remote stylesheet URLs are currently skipped.
+
 ---
 
 ## Exporting Markdown to HTML
 
-Markdown documents can be exported to a standalone `.html` file in two modes. The editor-tab toolbar (on both the Markdown source editor and VS Code's built-in Markdown preview) shows a single **Export HTML…** button, matching the PlantUML **Export SVG** button; it opens a picker for the mode. The Command Palette also lists the two modes directly, and the Markdown editor context menu exposes them as separate items.
+Markdown documents can be exported to a standalone `.html` file in two modes. Use VS Code's built-in **Open Preview** / **Show Source** buttons to move between source and preview; MPK only adds **MPK: Export HTML…** to the preview title. The export button opens a picker for the mode. The Command Palette also lists the two modes directly, and the Markdown editor context menu exposes them as separate items.
 
 | Command | ID | Behavior |
 | --- | --- | --- |
-| **Markdown: Export HTML…** | `markdownPreviewKit.markdown.exportHtml` | Toolbar picker for the two modes below. Offline is listed first. |
-| **Markdown: Export HTML (Offline)** | `markdownPreviewKit.markdown.exportHtmlOffline` | Produces a fully self-contained document: inline GitHub Markdown styling, inline `preview.css`, sanitized inline PlantUML and Mermaid `<svg>` diagrams, and local/remote images embedded as `data:` URIs. No CDN, no diagram server, and no network needed to view it. |
-| **Markdown: Export HTML (CDN Hosted)** | `markdownPreviewKit.markdown.exportHtmlCdn` | References pinned, SRI-verified jsDelivr assets for GitHub Markdown CSS, highlight.js, and KaTeX. PlantUML and Mermaid diagrams are still rendered offline and embedded as inline `<svg>`; images are embedded as `data:` URIs. Requires internet to view. |
+| **Markdown: MPK: Export HTML…** | `markdownPreviewKit.markdown.exportHtml` | Toolbar picker for the two modes below. Offline is listed first. |
+| **Markdown: MPK: Export HTML (Offline)** | `markdownPreviewKit.markdown.exportHtmlOffline` | Produces a fully self-contained document: inline GitHub Markdown styling, inline `preview.css`, sanitized inline PlantUML and Mermaid `<svg>` diagrams, and local/remote images embedded as `data:` URIs. No CDN, no diagram server, and no network needed to view it. |
+| **Markdown: MPK: Export HTML (CDN Hosted)** | `markdownPreviewKit.markdown.exportHtmlCdn` | References pinned, SRI-verified jsDelivr assets for GitHub Markdown CSS, highlight.js, and KaTeX. PlantUML and Mermaid diagrams are still rendered offline and embedded as inline `<svg>`; images are embedded as `data:` URIs. Requires internet to view. |
 
 **Notes:**
-- PlantUML diagrams are rendered with the same offline TeaVM + pure-JS Graphviz engine as the preview, then sanitized with the same allowlist rules before being embedded.
-- PlantUML `<svg>` output is exported in the light theme for deterministic, portable documents. The surrounding page adapts to Light/Dark via `prefers-color-scheme`.
-- Offline exports escape raw HTML embedded in Markdown by default, so an exported file cannot become a script sink. Generated markup (alerts, task lists, footnotes, diagrams) is unaffected.
+- PlantUML diagrams are rendered with the same offline TeaVM + pure-JS Graphviz engine as the preview, then sanitized with the same allowlist rules before being embedded. Export theme defaults to light; `markdownPreviewKit.export.theme` can select dark or auto.
+- Author HTML is sanitized by default: wrappers, anchors, tables, task-list checkboxes, safe `<style>` blocks, and safe inline CSS are preserved; scripts, event handlers, iframes, `javascript:` URLs, and unsafe CSS are removed. Set `markdownPreviewKit.export.rawHtml` to `escape` for the previous behavior.
+- Exported documents use the MPE-compatible contract (`body[for="html-export"]`, `.markdown-preview`, `.crossnote`, `.puml`) so author CSS written for Markdown Preview Enhanced applies. Heading IDs match VS Code's preview slugifier, and in-document anchors work.
+- Markdown tables are wrapped in a local-scroll frame: narrow tables fill the column, wide tables scroll horizontally without making the page scroll, and a thin scrollbar appears on hover/focus without reflowing the table.
+- Diff fenced code blocks keep line-level add/remove coloring in exported HTML.
+- Local `markdown.styles` files and author `<style>` blocks are sanitized and hoisted into `<head>`; they win the cascade over the built-in document styles. Remote stylesheet URLs are currently skipped.
 - Mermaid diagrams are rendered to sanitized inline `<svg>` at export time in both modes, using a bundled Mermaid engine in the export worker. `$...$` / `$$...$$` math renders through the pinned CDN scripts in CDN mode and stays as text in offline mode.
 - Mermaid fences support local `!include ./diagram.mmd` (relative to the Markdown file, workspace-contained, nested, with cycle detection). This is a Markdown Preview Kit extension, not standard Mermaid: the preview and exporter expand it, but other Markdown renderers will not.
-- Both the built-in preview and exported HTML use Mermaid's stock `default` theme. This extension contributes defaults for `markdown-mermaid.lightModeTheme` and `markdown-mermaid.darkModeTheme` set to `default`; explicit user or workspace values still win. Exports are deterministic and do not follow the editor theme.
+- Mermaid follows the export theme (`default` for light, `dark` for dark). The built-in preview remains VS Code/Mermaid-extension-owned for theme colors; MPK applies CSS to constrain preview scale and match the exported Mermaid error card.
 - Images are embedded so the exported file never depends on sibling files: local paths are read from disk, and `http(s)` images are downloaded once at export time. Images over 10 MiB each, over the 25 MiB total budget, outside the workspace, or from private/loopback hosts are skipped with a warning. Remote fetching is best-effort and does not affect the exported file's offline behavior.
 - Local `!include*` resolution follows the same workspace-containment rules as the live preview. Untitled or virtual documents export without local includes.
 - The toolbar buttons always export the tab they appear on. When invoked from the Command Palette with a non-Markdown tab focused, the command asks you to open a Markdown file instead of guessing at a background document.
@@ -175,11 +190,11 @@ Use the **Run Extension (Isolated Dev Host)** configuration in `.vscode/launch.j
 
 Open `examples/showcase.md` (or a standalone `.puml` file) in preview (`Ctrl+Shift+V` / `Cmd+Shift+V`), then check `Developer: Open Webview Developer Tools` to confirm:
 - Markdown Preview Security remains on **Strict**.
-- PlantUML diagrams render inside `.puml-preview` → `#shadow-root` → `.puml-viewer` → `.puml-viewport` → `.puml-stage` → inline `<svg>`, with the hover toolbar and resize handle in the same shadow root.
+- PlantUML diagrams render inside `.puml-preview` → `#shadow-root` → `.puml-viewer` → `.puml-viewport` → `.puml-stage` → inline `<svg>`, with the hover toolbar in the same shadow root.
 - GitHub Alerts, task lists, footnotes, and emoji shortcodes render cleanly in both Light and Dark themes.
 - Zero network requests occur on the **Network** tab.
 
-Run **Markdown: Export HTML (Offline)** and open the generated file in a browser to confirm inline diagrams and zero network requests. Run **Markdown: Export HTML (CDN Hosted)** to confirm pinned CDN assets load with SRI while PlantUML diagrams remain inline and server-free.
+Run **Markdown: MPK: Export HTML (Offline)** and open the generated file in a browser to confirm inline diagrams and zero network requests. Run **Markdown: MPK: Export HTML (CDN Hosted)** to confirm pinned CDN assets load with SRI while PlantUML diagrams remain inline and server-free.
 
 ---
 
