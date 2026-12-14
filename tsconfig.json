@@ -14,5 +14,12 @@
     "noEmit": true
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/preview", "src/export/mermaidExportEntry.ts", "node_modules", "dist"]
+  "exclude": [
+    "src/preview",
+    "src/export/mermaidExportEntry.ts",
+    "src/shared/htmlSanitizer.ts",
+    "src/shared/svgSanitizerCore.ts",
+    "node_modules",
+    "dist"
+  ]
 }

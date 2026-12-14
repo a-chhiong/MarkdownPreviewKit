@@ -1,10 +1,16 @@
 import MarkdownIt from 'markdown-it';
-import type { GithubMarkdownSettings, PlantUmlSettings } from '../config';
-import { applyGithubMarkdownPlugin } from '../github/markdownPlugin';
-import {
-  applyPlantUmlPlugin,
-  type PlantUmlBlockPayload,
-} from '../plantuml/markdownPlugin';
+import type { Token } from 'markdown-it';
+import type {
+  ExportRawHtmlMode,
+  ExportTheme,
+  GithubMarkdownSettings,
+  MarkdownPreviewSettings,
+  PlantUmlFitMode,
+  PlantUmlSettings,
+} from '../config';
+import { sanitizeCssText } from '../shared/cssSafety';
+import { createSharedMarkdownRenderer } from '../shared/markdownRenderer';
+import type { PlantUmlBlockPayload } from '../plantuml/markdownPlugin';
 import {
   CDN_INIT_SCRIPT,
   CDN_SCRIPTS,
@@ -29,12 +35,17 @@ export interface ExportMarkdownOptions {
   readonly allowedRoot?: string;
   readonly plantuml: PlantUmlSettings;
   readonly github: GithubMarkdownSettings;
+  /** Markdown-it options and typography shared with the live preview. */
+  readonly preview?: MarkdownPreviewSettings;
   /**
-   * Exported documents intentionally escape raw HTML by default so an exported
-   * `.html` file cannot become a script sink. Generated Markdown renderer
-   * output (alerts, task lists, inline SVGs) is unaffected.
+   * `sanitize` renders author HTML and relies on the export worker to remove
+   * active content; `escape` keeps the historical safe-by-default behavior.
    */
+  readonly rawHtml?: ExportRawHtmlMode;
+  /** Legacy alias used by tests and older callers. */
   readonly allowRawHtml?: boolean;
+  readonly headingAnchors?: boolean;
+  readonly tableWrappers?: boolean;
   /**
    * Resolves local image sources to `data:` URIs so the exported document does
    * not depend on sibling files. Returning `undefined` keeps the source as-is.
@@ -47,11 +58,17 @@ export interface ExportMarkdownPlan {
   readonly blocks: readonly PlantUmlBlockPayload[];
   readonly mermaidBlocks: readonly string[];
   readonly imageWarnings: readonly string[];
+  readonly hasRawHtml: boolean;
 }
 
 export interface RenderedPlantUmlBlock {
   readonly svg?: string;
   readonly error?: string;
+}
+
+export interface ExportUserStyle {
+  readonly source: string;
+  readonly css: string;
 }
 
 export interface BuildExportHtmlOptions {
@@ -60,6 +77,17 @@ export interface BuildExportHtmlOptions {
   readonly bodyHtml: string;
   readonly previewCss: string;
   readonly nonce?: string;
+  /** Author `<style>` blocks, already sanitized and hoisted out of the body. */
+  readonly authorStyles?: readonly string[];
+  /** Sanitized `markdown.styles` entries. */
+  readonly userStyles?: readonly ExportUserStyle[];
+  readonly maxWidth?: string;
+  readonly fontFamily?: string;
+  readonly fontSize?: number | string;
+  readonly lineHeight?: number | string;
+  readonly theme?: ExportTheme;
+  /** Add MPE-compatible `.markdown-preview`/`.puml` aliases. Default true. */
+  readonly mpeCompat?: boolean;
 }
 
 const PLACEHOLDER_RE =
@@ -92,28 +120,86 @@ function escapeAttribute(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function sanitizeCssValue(value: string): string {
+  return value.replace(/[<>{};]/g, '').trim();
+}
+
+function hasHtmlToken(tokens: readonly Token[]): boolean {
+  return tokens.some(
+    (token) =>
+      token.type === 'html_block' ||
+      (token.children ?? []).some((child) => child.type === 'html_inline'),
+  );
+}
+
+function splitFrontMatter(markdown: string): {
+  readonly frontMatter: string | null;
+  readonly body: string;
+} {
+  const match = /^(?:\uFEFF)?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown);
+  if (!match) {
+    return { frontMatter: null, body: markdown };
+  }
+  return {
+    frontMatter: match[1] ?? '',
+    body: markdown.slice(match[0].length),
+  };
+}
+
+function renderFrontMatterTable(frontMatter: string): string {
+  const rows = frontMatter.split(/\r?\n/).map((line) => {
+    const colon = line.indexOf(':');
+    if (colon < 0) {
+      return [line.trim(), ''] as const;
+    }
+    return [line.slice(0, colon).trim(), line.slice(colon + 1).trim()] as const;
+  });
+  const escapeCell = (value: string): string => value.replace(/\|/g, '\\|');
+  return [
+    '| Key | Value |',
+    '| :--- | :--- |',
+    ...rows.map(([key, value]) => `| ${escapeCell(key)} | ${escapeCell(value)} |`),
+    '',
+  ].join('\n');
+}
+
+function renderFrontMatter(
+  frontMatter: string,
+  mode: MarkdownPreviewSettings['frontMatter'],
+): string {
+  if (mode === 'hide') {
+    return '';
+  }
+  if (mode === 'codeBlock') {
+    return `\`\`\`yaml\n${frontMatter}\n\`\`\`\n\n`;
+  }
+  return `${renderFrontMatterTable(frontMatter)}\n`;
+}
+
 /**
- * Renders Markdown with the same GitHub extras and PlantUML fence handling as
- * the live preview, while collecting each diagram block for batch rendering.
+ * Renders Markdown with the same shared pipeline and PlantUML fence handling
+ * as the live preview, while collecting each diagram block for batch rendering.
  */
 export function renderMarkdownForExport(options: ExportMarkdownOptions): ExportMarkdownPlan {
   const blocks: PlantUmlBlockPayload[] = [];
   const mermaidBlocks: string[] = [];
   const imageWarnings: string[] = [];
-  const md = new MarkdownIt({
-    html: options.allowRawHtml === true,
-    linkify: true,
-    breaks: false,
-  });
+  const rawHtmlMode: ExportRawHtmlMode =
+    options.rawHtml ?? (options.allowRawHtml === true ? 'sanitize' : 'escape');
+  const preview = options.preview;
 
-  applyGithubMarkdownPlugin(md, {
-    getSettings: () => options.github,
-  });
-
-  applyPlantUmlPlugin(md, {
-    getSettings: () => options.plantuml,
+  const md = createSharedMarkdownRenderer({
+    html: rawHtmlMode === 'sanitize',
+    linkify: preview?.linkify ?? true,
+    breaks: preview?.breaks ?? false,
+    typographer: preview?.typographer ?? false,
+    getGithubSettings: () => options.github,
+    getPlantUmlSettings: () => options.plantuml,
     getAllowedRoot: () => options.allowedRoot,
-    renderBlock: (block) => {
+    headingAnchors: options.headingAnchors !== false,
+    tableWrappers: options.tableWrappers !== false,
+    mermaidIncludes: false,
+    renderPlantUmlBlock: (block) => {
       const index = blocks.length;
       blocks.push(block);
       return `<div class="mpk-puml-export" data-mpk-puml-index="${index}">Rendering PlantUML…</div>\n`;
@@ -163,8 +249,16 @@ export function renderMarkdownForExport(options: ExportMarkdownOptions): ExportM
     fsPath: options.document.fsPath,
     toString: () => options.document.uriString,
   };
-  const html = md.render(options.markdown, { currentDocument });
-  return { html, blocks, mermaidBlocks, imageWarnings };
+  const env = { currentDocument };
+  const { frontMatter, body } = splitFrontMatter(options.markdown);
+  const markdown =
+    frontMatter === null
+      ? options.markdown
+      : `${renderFrontMatter(frontMatter, preview?.frontMatter ?? 'hide')}${body}`;
+  const tokens = md.parse(markdown, env);
+  const hasRawHtml = hasHtmlToken(tokens);
+  const html = md.renderer.render(tokens, md.options, env);
+  return { html, blocks, mermaidBlocks, imageWarnings, hasRawHtml };
 }
 
 interface MarkdownTokenLike {
@@ -203,7 +297,10 @@ export function collectImageSources(markdown: string): string[] {
 export function replacePlantUmlPlaceholders(
   html: string,
   rendered: readonly RenderedPlantUmlBlock[],
+  fitMode: PlantUmlFitMode = 'fit',
+  mpeCompat = true,
 ): string {
+  const classes = mpeCompat ? 'mpk-plantuml plantuml puml' : 'mpk-plantuml';
   return html.replace(PLACEHOLDER_RE, (_match, rawIndex: string) => {
     const index = Number.parseInt(rawIndex, 10);
     const result = Number.isInteger(index) ? rendered[index] : undefined;
@@ -216,7 +313,7 @@ export function replacePlantUmlPlaceholders(
     if (!result.svg || !SVG_ROOT_RE.test(result.svg)) {
       return renderPlantUmlError('PlantUML renderer returned invalid SVG markup.');
     }
-    return `<figure class="mpk-plantuml" aria-label="PlantUML diagram">${result.svg}</figure>\n`;
+    return `<figure class="${classes}" data-fit="${fitMode}" aria-label="PlantUML diagram">${result.svg}</figure>\n`;
   });
 }
 
@@ -236,7 +333,10 @@ function renderPlantUmlError(message: string): string {
 export function replaceMermaidPlaceholders(
   html: string,
   rendered: readonly RenderedPlantUmlBlock[],
+  fitMode: PlantUmlFitMode = 'fit',
+  mpeCompat = true,
 ): string {
+  const classes = mpeCompat ? 'mpk-mermaid mermaid' : 'mpk-mermaid';
   return html.replace(MERMAID_PLACEHOLDER_RE, (_match, rawIndex: string) => {
     const index = Number.parseInt(rawIndex, 10);
     const result = Number.isInteger(index) ? rendered[index] : undefined;
@@ -249,7 +349,7 @@ export function replaceMermaidPlaceholders(
     if (!result.svg || !SVG_ROOT_RE.test(result.svg)) {
       return renderMermaidError('Mermaid renderer returned invalid SVG markup.');
     }
-    return `<figure class="mpk-mermaid" aria-label="Mermaid diagram">${result.svg}</figure>\n`;
+    return `<figure class="${classes}" data-fit="${fitMode}" aria-label="Mermaid diagram">${result.svg}</figure>\n`;
   });
 }
 
@@ -307,6 +407,36 @@ function renderCdnScripts(): string {
   ).join('\n  ');
 }
 
+function renderStyleTag(css: string, source: string): string {
+  return `<style data-mpk-source="${escapeAttribute(source)}">\n${css}\n  </style>`;
+}
+
+function renderDocumentVariables(options: BuildExportHtmlOptions): string {
+  const maxWidth =
+    typeof options.maxWidth === 'string' && options.maxWidth.trim().length > 0
+      ? sanitizeCssValue(options.maxWidth)
+      : '1680px';
+  const fontFamily =
+    typeof options.fontFamily === 'string' && options.fontFamily.trim().length > 0
+      ? sanitizeCssValue(options.fontFamily)
+      : '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif';
+  const fontSize =
+    typeof options.fontSize === 'number'
+      ? `${options.fontSize}px`
+      : sanitizeCssValue(options.fontSize ?? '16px');
+  const lineHeight =
+    typeof options.lineHeight === 'number'
+      ? String(options.lineHeight)
+      : sanitizeCssValue(options.lineHeight ?? '1.6');
+
+  return `:root {
+  --mpk-content-max-width: ${maxWidth};
+  --mpk-font-family: ${fontFamily};
+  --mpk-font-size: ${fontSize};
+  --mpk-line-height: ${lineHeight};
+}`;
+}
+
 /**
  * Assembles the final standalone HTML document for either fully offline or
  * pinned/SRI-verified CDN-hosted viewing. PlantUML diagrams are always inline.
@@ -316,15 +446,32 @@ export function buildExportHtml(options: BuildExportHtmlOptions): string {
   const nonce = options.nonce ?? 'markdown-preview-kit-export';
   const csp = escapeAttribute(buildCsp(options.mode, nonce));
   const isCdn = options.mode === 'cdn';
+  const theme: ExportTheme = options.theme ?? 'light';
+  const articleClasses =
+    options.mpeCompat === false
+      ? 'markdown-body'
+      : 'markdown-body markdown-preview crossnote';
 
   const cdnLinks = isCdn ? `${renderCdnStylesheets()}\n  ` : '';
   const githubCss = isCdn ? '' : `${OFFLINE_GITHUB_MARKDOWN_CSS}\n`;
   const cdnScripts = isCdn
     ? `\n  ${renderCdnScripts()}\n  <script nonce="${escapeHtml(nonce)}">${CDN_INIT_SCRIPT}</script>`
     : '';
+  const userStyles = (options.userStyles ?? [])
+    .map((style) => ({ ...style, sanitized: sanitizeCssText(style.css) }))
+    .filter((style) => style.sanitized.safe && style.sanitized.css.length > 0)
+    .map((style) =>
+      renderStyleTag(style.sanitized.css, `markdown.styles:${style.source}`),
+    )
+    .join('\n  ');
+  const authorStyles = (options.authorStyles ?? [])
+    .map((css) => sanitizeCssText(css))
+    .filter((style) => style.safe && style.css.length > 0)
+    .map((style, index) => renderStyleTag(style.css, `author:${index + 1}`))
+    .join('\n  ');
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mpk-theme="${theme}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -338,14 +485,17 @@ ${options.previewCss}
   <style>
 ${githubCss}${EXPORT_BASE_CSS}
   </style>
+  <style>
+${renderDocumentVariables(options)}
+  </style>
+  ${userStyles ? `${userStyles}\n  ` : ''}${authorStyles}
 </head>
-<body>
+<body for="html-export" data-mpk-mode="export">
   <main class="mpk-export-page">
-    <article class="markdown-body">
+    <article class="${articleClasses}">
 ${options.bodyHtml}
     </article>
-  </main>
-  <footer class="mpk-export-footer">Generated by Markdown Preview Kit</footer>${cdnScripts}
+  </main>${cdnScripts}
 </body>
 </html>`;
 }

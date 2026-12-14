@@ -181,6 +181,7 @@ describe('github/markdownPlugin', () => {
       maxHeight: '',
       enableLocalIncludes: true,
       includeMaxDepth: 20,
+      fitMode: 'fit',
     });
     expect(cfg.github).toEqual({
       alerts: false,
@@ -188,5 +189,11 @@ describe('github/markdownPlugin', () => {
       footnotes: false,
       emoji: true,
     });
+    expect(cfg.export).toEqual({
+      rawHtml: 'sanitize',
+      maxWidth: '',
+      theme: 'light',
+    });
+    expect(cfg.compat).toEqual({ mpeDom: true });
   });
 });

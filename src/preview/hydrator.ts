@@ -17,6 +17,10 @@ interface ElementRenderState {
   renderedKey: string | null;
   latestKey: string | null;
   lastHeightPx: number | null;
+  lastEncodedSource: string | null;
+  lastEncodedIncludes: string | null;
+  lastEncodedConfig: string | null;
+  lastThemeMode: ThemeMode | null;
 }
 
 const DEFAULT_WEBVIEW_CONFIG: PreviewConfigPayload = {
@@ -109,7 +113,15 @@ export function createHydrator(
   function getOrCreateState(el: HTMLElement): ElementRenderState {
     let state = states.get(el);
     if (!state) {
-      state = { renderedKey: null, latestKey: null, lastHeightPx: null };
+      state = {
+        renderedKey: null,
+        latestKey: null,
+        lastHeightPx: null,
+        lastEncodedSource: null,
+        lastEncodedIncludes: null,
+        lastEncodedConfig: null,
+        lastThemeMode: null,
+      };
       states.set(el, state);
     }
     return state;
@@ -121,18 +133,37 @@ export function createHydrator(
     if (encodedSource === null) {
       return;
     }
+    const encodedIncludes = el.getAttribute('data-includes');
+    const encodedConfig = el.getAttribute('data-config');
+
+    // O(1) fast path: an unchanged block does not need base64 decoding,
+    // JSON parsing, comment stripping, or line scanning.
+    if (
+      state.renderedKey !== null &&
+      state.lastEncodedSource === encodedSource &&
+      state.lastEncodedIncludes === encodedIncludes &&
+      state.lastEncodedConfig === encodedConfig &&
+      state.lastThemeMode === themeMode
+    ) {
+      return;
+    }
 
     let source: string;
     let includesParsed: { rawJson: string; payload: IncludesPayload };
     let config: PreviewConfigPayload;
     try {
       source = decodeUtf8Base64(encodedSource);
-      includesParsed = parseIncludesPayload(el.getAttribute('data-includes'));
-      config = parseConfigPayload(el.getAttribute('data-config'));
+      includesParsed = parseIncludesPayload(encodedIncludes);
+      config = parseConfigPayload(encodedConfig);
     } catch (err) {
       mountErrorCard(el, err instanceof Error ? err.message : String(err));
       return;
     }
+
+    state.lastEncodedSource = encodedSource;
+    state.lastEncodedIncludes = encodedIncludes;
+    state.lastEncodedConfig = encodedConfig;
+    state.lastThemeMode = themeMode;
 
     const plan = resolveEffectiveRenderPlan(source, themeMode, config);
     const targetKey = computeCacheKey(

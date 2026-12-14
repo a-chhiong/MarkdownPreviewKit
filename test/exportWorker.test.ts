@@ -55,6 +55,8 @@ interface PostedMessage {
   type?: string;
   requestId?: string;
   results?: Array<{ svg?: string; error?: string }>;
+  html?: string;
+  styles?: string[];
 }
 
 describe('preview export worker (real dist/preview.js)', () => {
@@ -174,6 +176,42 @@ describe('preview export worker (real dist/preview.js)', () => {
     expect(cjkSvg).not.toContain('<script');
     expect(cjkSvg).not.toContain('<foreignObject');
     expect(cjkSvg).toContain('PAX');
+
+    // Combined mode sanitizes author HTML in the same worker pass.
+    messageListener!({
+      isTrusted: true,
+      data: {
+        type: 'renderAll',
+        requestId: 'export-all-1',
+        themeMode: 'light',
+        blocks: [],
+        mermaidBlocks: [],
+        html: [
+          '<style>.markdown-preview .puml svg { width: 100%; }</style>',
+          '<script>alert(1)</script>',
+          '<div class="if-summary-table"><a id="if-01"></a>safe</div>',
+        ].join(''),
+      },
+    } as MessageEvent);
+
+    const allDeadline = Date.now() + 10_000;
+    let allResult: PostedMessage | undefined;
+    while (Date.now() < allDeadline) {
+      allResult = posted.find(
+        (m) => m.type === 'renderAllResult' && m.requestId === 'export-all-1',
+      );
+      if (allResult) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    expect(allResult).toBeDefined();
+    expect(allResult?.html).toContain('if-summary-table');
+    expect(allResult?.html).toContain('id="if-01"');
+    expect(allResult?.html).not.toContain('<script');
+    expect(allResult?.styles).toHaveLength(1);
+    expect(allResult?.styles?.[0]).toContain('.markdown-preview .puml svg');
 
     dom.window.close();
   }, 40_000);

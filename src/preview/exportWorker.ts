@@ -1,3 +1,4 @@
+import { sanitizeAuthorHtml } from '../shared/htmlSanitizer';
 import {
   decodeUtf8Base64,
   parseConfigPayload,
@@ -79,9 +80,9 @@ function getXmlSerializer(doc: Document): XMLSerializer {
  * Initializes the dedicated export-worker mode of the preview bundle.
  *
  * The Extension Host creates a short-lived offscreen WebviewPanel, waits for
- * `exportWorkerReady`, then sends a batch of base64-encoded diagrams. Each
- * result is rendered through the same serialized `RenderQueue` and SVG
- * sanitizer used by the live preview, then serialized back as safe inline SVG.
+ * `exportWorkerReady`, then sends one combined batch of PlantUML/Mermaid blocks
+ * plus an optional HTML fragment to sanitize. Each diagram is rendered through
+ * the same serialized `RenderQueue` and SVG sanitizer used by the live preview.
  */
 export function initExportWorker(
   renderToString: PlantUmlRenderToStringFn,
@@ -165,44 +166,56 @@ export function initExportWorker(
     }
   }
 
-  async function renderBatch(
-    requestId: string,
+  async function renderPlantUmlBlocks(
     blocks: readonly ExportBlockMessage[],
+    requestId: string,
     themeMode: ThemeMode,
-  ): Promise<void> {
+  ): Promise<ExportBlockResult[]> {
     const results: ExportBlockResult[] = [];
+    const dedup = new Map<string, ExportBlockResult>();
+
     for (let index = 0; index < blocks.length; index += 1) {
       const block = blocks[index];
       if (!block) {
         results.push({ error: 'Missing PlantUML block payload.' });
         continue;
       }
-      results.push(await renderBlock(block, index, requestId, themeMode));
+
+      const cacheKey = `${block.sourceBase64}\u0000${block.includesBase64}\u0000${block.configBase64}`;
+      const cached = dedup.get(cacheKey);
+      if (cached) {
+        results.push(cached);
+        continue;
+      }
+
+      const result = await renderBlock(block, index, requestId, themeMode);
+      dedup.set(cacheKey, result);
+      results.push(result);
     }
-    postMessage({ type: 'renderBatchResult', requestId, results });
+
+    return results;
   }
 
-  async function renderMermaidBatch(
-    requestId: string,
+  async function renderMermaidBlocks(
     blocks: readonly MermaidBlockMessage[],
-  ): Promise<void> {
+    requestId: string,
+    themeMode: ThemeMode,
+  ): Promise<ExportBlockResult[]> {
+    if (blocks.length === 0) {
+      return [];
+    }
+
     const mermaid = getMermaidModule();
     if (!mermaid) {
-      postMessage({
-        type: 'renderMermaidBatchResult',
-        requestId,
-        results: blocks.map(() => ({ error: 'Mermaid renderer is unavailable.' })),
-      });
-      return;
+      return blocks.map(() => ({ error: 'Mermaid renderer is unavailable.' }));
     }
 
     try {
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
-        // Mermaid's stock default theme. Keep the export simple and
-        // deterministic: no editor-theme derivation, no custom palette.
-        theme: 'default',
+        // Keep export deterministic; follow the requested light/dark mode.
+        theme: themeMode === 'dark' ? 'dark' : 'default',
         htmlLabels: false,
         flowchart: { htmlLabels: false, useMaxWidth: true },
         // The hidden export panel is narrow; give gantt charts a readable,
@@ -213,31 +226,88 @@ export function initExportWorker(
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      postMessage({
-        type: 'renderMermaidBatchResult',
-        requestId,
-        results: blocks.map(() => ({ error: `Mermaid initialization failed: ${message}` })),
-      });
-      return;
+      return blocks.map(() => ({ error: `Mermaid initialization failed: ${message}` }));
     }
 
     const results: ExportBlockResult[] = [];
+    const dedup = new Map<string, ExportBlockResult>();
+
     for (let index = 0; index < blocks.length; index += 1) {
       const block = blocks[index];
       if (!block) {
         results.push({ error: 'Missing Mermaid block payload.' });
         continue;
       }
+
+      const cached = dedup.get(block.sourceBase64);
+      if (cached) {
+        results.push(cached);
+        continue;
+      }
+
       try {
         const source = decodeUtf8Base64(block.sourceBase64);
         const rendered = await mermaid.render(`mpk-mermaid-${requestId}-${index}`, source);
         const sanitized = parseAndSanitizeSvg(rendered.svg, rootDoc);
-        results.push({ svg: getXmlSerializer(rootDoc).serializeToString(sanitized) });
+        const result = { svg: getXmlSerializer(rootDoc).serializeToString(sanitized) };
+        dedup.set(block.sourceBase64, result);
+        results.push(result);
       } catch (err) {
-        results.push({ error: err instanceof Error ? err.message : String(err) });
+        const result = { error: err instanceof Error ? err.message : String(err) };
+        dedup.set(block.sourceBase64, result);
+        results.push(result);
       }
     }
-    postMessage({ type: 'renderMermaidBatchResult', requestId, results });
+
+    return results;
+  }
+
+  async function renderAll(
+    requestId: string,
+    blocks: readonly ExportBlockMessage[],
+    mermaidBlocks: readonly MermaidBlockMessage[],
+    html: string | undefined,
+    themeMode: ThemeMode,
+  ): Promise<void> {
+    let sanitizedHtml: string | undefined;
+    let styles: string[] | undefined;
+    let warnings: string[] | undefined;
+    let sanitizeError: string | undefined;
+
+    if (typeof html === 'string') {
+      try {
+        const sanitized = sanitizeAuthorHtml(html, rootDoc);
+        sanitizedHtml = sanitized.html;
+        styles = [...sanitized.styles];
+        warnings = [...sanitized.warnings];
+      } catch (err) {
+        sanitizeError = err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    const plantumlResults = await renderPlantUmlBlocks(blocks, requestId, themeMode);
+    const mermaidResults = await renderMermaidBlocks(
+      mermaidBlocks,
+      requestId,
+      themeMode,
+    );
+
+    postMessage({
+      type: 'renderAllResult',
+      requestId,
+      plantuml: plantumlResults,
+      mermaid: mermaidResults,
+      html: sanitizedHtml,
+      styles,
+      warnings,
+      ...(sanitizeError ? { error: sanitizeError } : {}),
+    });
+  }
+
+  function resolveRequestId(value: unknown): string {
+    return typeof value === 'string' && value.length > 0
+      ? value
+      : `export-${++batchCounter}`;
   }
 
   rootDoc.defaultView?.addEventListener('message', (event: MessageEvent) => {
@@ -246,10 +316,7 @@ export function initExportWorker(
     }
 
     if (event.data.type === 'renderBatch') {
-      const requestId =
-        typeof event.data.requestId === 'string' && event.data.requestId.length > 0
-          ? event.data.requestId
-          : `export-${++batchCounter}`;
+      const requestId = resolveRequestId(event.data.requestId);
       const rawBlocks = event.data.blocks;
       if (!Array.isArray(rawBlocks)) {
         postMessage({
@@ -269,15 +336,14 @@ export function initExportWorker(
         return;
       }
       const themeMode: ThemeMode = event.data.themeMode === 'dark' ? 'dark' : 'light';
-      void renderBatch(requestId, blocks, themeMode);
+      void renderPlantUmlBlocks(blocks, requestId, themeMode).then((results) => {
+        postMessage({ type: 'renderBatchResult', requestId, results });
+      });
       return;
     }
 
     if (event.data.type === 'renderMermaidBatch') {
-      const requestId =
-        typeof event.data.requestId === 'string' && event.data.requestId.length > 0
-          ? event.data.requestId
-          : `export-${++batchCounter}`;
+      const requestId = resolveRequestId(event.data.requestId);
       const rawBlocks = event.data.blocks;
       if (!Array.isArray(rawBlocks)) {
         postMessage({
@@ -296,7 +362,45 @@ export function initExportWorker(
         });
         return;
       }
-      void renderMermaidBatch(requestId, blocks);
+      const themeMode: ThemeMode = event.data.themeMode === 'dark' ? 'dark' : 'light';
+      void renderMermaidBlocks(blocks, requestId, themeMode).then((results) => {
+        postMessage({ type: 'renderMermaidBatchResult', requestId, results });
+      });
+      return;
+    }
+
+    if (event.data.type === 'renderAll') {
+      const requestId = resolveRequestId(event.data.requestId);
+      const rawBlocks = event.data.blocks;
+      const rawMermaidBlocks = event.data.mermaidBlocks;
+      if (!Array.isArray(rawBlocks) || !Array.isArray(rawMermaidBlocks)) {
+        postMessage({
+          type: 'renderAllResult',
+          requestId,
+          plantuml: [],
+          mermaid: [],
+          error: 'Invalid export payload.',
+        });
+        return;
+      }
+      const blocks = rawBlocks.filter(isBlockMessage);
+      const mermaidBlocks = rawMermaidBlocks.filter(isMermaidBlockMessage);
+      if (
+        blocks.length !== rawBlocks.length ||
+        mermaidBlocks.length !== rawMermaidBlocks.length
+      ) {
+        postMessage({
+          type: 'renderAllResult',
+          requestId,
+          plantuml: [],
+          mermaid: [],
+          error: 'Invalid export payload.',
+        });
+        return;
+      }
+      const html = typeof event.data.html === 'string' ? event.data.html : undefined;
+      const themeMode: ThemeMode = event.data.themeMode === 'dark' ? 'dark' : 'light';
+      void renderAll(requestId, blocks, mermaidBlocks, html, themeMode);
     }
   });
 

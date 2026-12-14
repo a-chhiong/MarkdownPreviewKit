@@ -58,11 +58,18 @@ export function applyPlantUmlPlugin(md: MarkdownIt, deps: PlantUmlPluginDeps): M
   const defaultFence = md.renderer.rules.fence;
   const originalRender = md.renderer.render;
   const activeWatchedByEnv = new WeakMap<object, Set<string>>();
+  let activeSettings: PlantUmlSettings | undefined;
 
   md.renderer.render = function renderWithWatchSync(tokens, options, env) {
     const envObj = env && typeof env === 'object' ? (env as MarkdownEnvLike) : undefined;
     const docUri = envObj ? envObj.currentDocument : undefined;
     const isFileDoc = isFileDocumentUri(docUri);
+    const previousSettings = activeSettings;
+
+    // Resolve settings once per render pass instead of once per fence. The
+    // fence rule still gates on the language, but configuration is now a
+    // single VS Code configuration read even for many PlantUML blocks.
+    activeSettings = deps.getSettings(isFileDoc ? docUri : undefined);
 
     if (envObj && isFileDoc) {
       activeWatchedByEnv.set(envObj, new Set<string>());
@@ -71,6 +78,7 @@ export function applyPlantUmlPlugin(md: MarkdownIt, deps: PlantUmlPluginDeps): M
     try {
       return originalRender.call(this, tokens, options, env);
     } finally {
+      activeSettings = previousSettings;
       if (envObj && isFileDoc && deps.onDocumentIncludes) {
         const watched = activeWatchedByEnv.get(envObj);
         activeWatchedByEnv.delete(envObj);
@@ -92,7 +100,7 @@ export function applyPlantUmlPlugin(md: MarkdownIt, deps: PlantUmlPluginDeps): M
         ? envObj.currentDocument
         : undefined;
 
-    const settings = deps.getSettings(docUri);
+    const settings = activeSettings ?? deps.getSettings(docUri);
     if (!settings.enabled || !lang || !settings.fenceLanguages.includes(lang)) {
       if (defaultFence) {
         return defaultFence(tokens, idx, options, env, self);
@@ -139,7 +147,8 @@ export function applyPlantUmlPlugin(md: MarkdownIt, deps: PlantUmlPluginDeps): M
       rawDataLine !== null ? ` data-line="${escapeHtmlAttr(String(rawDataLine))}"` : '';
 
     return (
-      `<div class="puml-preview code-line" dir="auto"${lineAttr}` +
+      `<div class="puml-preview plantuml puml code-line" dir="auto"${lineAttr}` +
+      ` data-fit="${escapeHtmlAttr(settings.fitMode)}"` +
       ` data-source="${encodeUtf8Base64(token.content)}"` +
       ` data-includes="${encodeUtf8Base64(JSON.stringify(includesPayload))}"` +
       ` data-max-height="${escapeHtmlAttr(webviewConfig.maxHeight)}"` +

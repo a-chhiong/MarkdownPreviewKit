@@ -1,13 +1,11 @@
 import * as path from 'node:path';
 import type { MarkdownIt } from 'markdown-it';
 import * as vscode from 'vscode';
-import { getMarkdownPreviewKitConfig } from './config';
+import { getMarkdownPreviewKitConfig, getMarkdownPreviewSettings } from './config';
 import { registerHtmlExportCommands } from './export/exportCommand';
-import { applyGithubMarkdownPlugin } from './github/markdownPlugin';
-import { applyMermaidIncludePlugin } from './mermaid/markdownPlugin';
 import { ConflictNotifier, SUPPRESSED_CONFLICT_IDS_KEY } from './plantuml/conflictDetector';
 import { createVsCodeWatcherFactory, IncludeWatcherManager } from './plantuml/includeWatcher';
-import { applyPlantUmlPlugin } from './plantuml/markdownPlugin';
+import { applySharedMarkdownPlugins } from './shared/markdownRenderer';
 import {
   isPlantUmlDocument,
   PlantUmlStandalonePreviewManager,
@@ -147,29 +145,30 @@ export function activate(context: vscode.ExtensionContext): {
 
   return {
     extendMarkdownIt(md: MarkdownIt): MarkdownIt {
-      applyPlantUmlPlugin(md, {
-        getSettings: (docUri) => getMarkdownPreviewKitConfig(vscode, docUri).plantuml,
+      const previewSettings = getMarkdownPreviewSettings(vscode);
+      md.set({
+        linkify: previewSettings.linkify,
+        breaks: previewSettings.breaks,
+        typographer: previewSettings.typographer,
+      });
+
+      applySharedMarkdownPlugins(md, {
+        getGithubSettings: (docUri) => getMarkdownPreviewKitConfig(vscode, docUri).github,
+        getPlantUmlSettings: (docUri) =>
+          getMarkdownPreviewKitConfig(vscode, docUri).plantuml,
         getAllowedRoot: (docUri) => {
           const folder = vscode.workspace.getWorkspaceFolder(docUri);
           return folder ? folder.uri.fsPath : path.dirname(docUri.fsPath);
         },
-        onDocumentIncludes: (docUri, watchedPaths) => {
+        onPlantUmlIncludes: (docUri, watchedPaths) => {
           syncDocumentIncludes(docUri, 'plantuml', watchedPaths);
         },
-      });
-
-      applyGithubMarkdownPlugin(md, {
-        getSettings: (docUri) => getMarkdownPreviewKitConfig(vscode, docUri).github,
-      });
-
-      applyMermaidIncludePlugin(md, {
-        getAllowedRoot: (docUri) => {
-          const folder = vscode.workspace.getWorkspaceFolder(docUri);
-          return folder ? folder.uri.fsPath : path.dirname(docUri.fsPath);
-        },
-        onDocumentIncludes: (docUri, watchedPaths) => {
+        onMermaidIncludes: (docUri, watchedPaths) => {
           syncDocumentIncludes(docUri, 'mermaid', watchedPaths);
         },
+        headingAnchors: false,
+        tableWrappers: true,
+        mermaidIncludes: true,
       });
 
       return md;

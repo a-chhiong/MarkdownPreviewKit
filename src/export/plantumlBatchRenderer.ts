@@ -24,14 +24,28 @@ interface ExportWorkerResult {
 interface WorkerRequest {
   readonly type: string;
   readonly resultType: string;
-  readonly expectedCount: number;
   readonly payload: Record<string, unknown>;
+  readonly includeMermaid: boolean;
 }
 
 export interface PlantUmlBatchRenderOptions {
   readonly timeoutMs?: number;
   readonly cancellationToken?: vscode.CancellationToken;
   readonly themeMode?: 'light' | 'dark';
+}
+
+export interface CombinedRenderOptions extends PlantUmlBatchRenderOptions {
+  /** Optional rendered body HTML to sanitize in the same worker pass. */
+  readonly html?: string;
+}
+
+export interface CombinedRenderResult {
+  readonly plantuml: RenderedPlantUmlBlock[];
+  readonly mermaid: RenderedPlantUmlBlock[];
+  readonly html?: string;
+  readonly styles?: readonly string[];
+  readonly warnings?: readonly string[];
+  readonly error?: string;
 }
 
 export interface ExportWorkerHtmlOptions {
@@ -132,6 +146,43 @@ function parseWorkerResults(
   });
 }
 
+function parseCombinedResults(
+  rawMessage: unknown,
+  expectedPlantUml: number,
+  expectedMermaid: number,
+): CombinedRenderResult | undefined {
+  if (!rawMessage || typeof rawMessage !== 'object') {
+    return undefined;
+  }
+  const message = rawMessage as {
+    plantuml?: unknown;
+    mermaid?: unknown;
+    html?: unknown;
+    styles?: unknown;
+    warnings?: unknown;
+    error?: unknown;
+  };
+  const plantuml = parseWorkerResults(message.plantuml, expectedPlantUml);
+  const mermaid = parseWorkerResults(message.mermaid, expectedMermaid);
+  if (!plantuml || !mermaid) {
+    return undefined;
+  }
+  const styles = Array.isArray(message.styles)
+    ? message.styles.filter((item): item is string => typeof item === 'string')
+    : undefined;
+  const warnings = Array.isArray(message.warnings)
+    ? message.warnings.filter((item): item is string => typeof item === 'string')
+    : undefined;
+  return {
+    plantuml,
+    mermaid,
+    ...(typeof message.html === 'string' ? { html: message.html } : {}),
+    ...(styles ? { styles } : {}),
+    ...(warnings ? { warnings } : {}),
+    ...(typeof message.error === 'string' ? { error: message.error } : {}),
+  };
+}
+
 /**
  * Renders every PlantUML/Mermaid block for an HTML export through a short-lived
  * offscreen WebviewPanel running `dist/preview.js` (plus `dist/mermaidExport.js`
@@ -151,14 +202,22 @@ export class PlantUmlBatchRenderer {
     blocks: readonly PlantUmlBlockPayload[],
     options: PlantUmlBatchRenderOptions = {},
   ): Promise<RenderedPlantUmlBlock[]> {
+    if (blocks.length === 0) {
+      return [];
+    }
     return this.runWorker(
       {
         type: 'renderBatch',
         resultType: 'renderBatchResult',
-        expectedCount: blocks.length,
+        includeMermaid: false,
         payload: { blocks: blocks.map(toWorkerBlock) },
       },
       options,
+      (message) =>
+        parseWorkerResults(
+          (message as { results?: unknown }).results,
+          blocks.length,
+        ),
     );
   }
 
@@ -166,26 +225,63 @@ export class PlantUmlBatchRenderer {
     sources: readonly string[],
     options: PlantUmlBatchRenderOptions = {},
   ): Promise<RenderedPlantUmlBlock[]> {
+    if (sources.length === 0) {
+      return [];
+    }
     return this.runWorker(
       {
         type: 'renderMermaidBatch',
         resultType: 'renderMermaidBatchResult',
-        expectedCount: sources.length,
+        includeMermaid: true,
         payload: {
           blocks: sources.map((source) => ({ sourceBase64: encodeUtf8Base64(source) })),
         },
       },
       options,
+      (message) =>
+        parseWorkerResults(
+          (message as { results?: unknown }).results,
+          sources.length,
+        ),
     );
   }
 
-  private async runWorker(
+  /**
+   * Renders PlantUML and Mermaid batches (and optionally sanitizes author HTML)
+   * through a single short-lived worker panel.
+   */
+  public async renderAll(
+    blocks: readonly PlantUmlBlockPayload[],
+    mermaidSources: readonly string[],
+    options: CombinedRenderOptions = {},
+  ): Promise<CombinedRenderResult> {
+    if (blocks.length === 0 && mermaidSources.length === 0 && options.html === undefined) {
+      return { plantuml: [], mermaid: [] };
+    }
+    return this.runWorker(
+      {
+        type: 'renderAll',
+        resultType: 'renderAllResult',
+        includeMermaid: mermaidSources.length > 0,
+        payload: {
+          blocks: blocks.map(toWorkerBlock),
+          mermaidBlocks: mermaidSources.map((source) => ({
+            sourceBase64: encodeUtf8Base64(source),
+          })),
+          ...(options.html !== undefined ? { html: options.html } : {}),
+        },
+      },
+      options,
+      (message) =>
+        parseCombinedResults(message, blocks.length, mermaidSources.length),
+    );
+  }
+
+  private async runWorker<T>(
     request: WorkerRequest,
     options: PlantUmlBatchRenderOptions,
-  ): Promise<RenderedPlantUmlBlock[]> {
-    if (request.expectedCount === 0) {
-      return [];
-    }
+    parseResult: (message: unknown) => T | undefined,
+  ): Promise<T> {
     if (options.cancellationToken?.isCancellationRequested) {
       throw createCancellationError();
     }
@@ -210,13 +306,13 @@ export class PlantUmlBatchRenderer {
     panel.iconPath = this.vscodeApi.Uri.joinPath(this.extensionUri, 'assets', 'icon.png');
 
     try {
-      return await new Promise<RenderedPlantUmlBlock[]>((resolve, reject) => {
+      return await new Promise<T>((resolve, reject) => {
         let settled = false;
         let batchPosted = false;
         let timeout: ReturnType<typeof setTimeout> | undefined;
         const disposables: vscode.Disposable[] = [];
 
-        const finish = (outcome: RenderedPlantUmlBlock[] | Error): void => {
+        const finish = (outcome: T | Error): void => {
           if (settled) {
             return;
           }
@@ -276,12 +372,12 @@ export class PlantUmlBatchRenderer {
             }
 
             if (message.type === request.resultType && message.requestId === requestId) {
-              const results = parseWorkerResults(message.results, request.expectedCount);
-              if (!results) {
+              const result = parseResult(rawMessage);
+              if (result === undefined) {
                 finish(new Error('Export worker returned an invalid render result payload.'));
                 return;
               }
-              finish(results);
+              finish(result);
             }
           }),
         );
@@ -306,7 +402,9 @@ export class PlantUmlBatchRenderer {
             title: 'Markdown Preview Kit Export Worker',
             cspSource: panel.webview.cspSource,
             previewJsUri: panel.webview.asWebviewUri(previewJsUri).toString(),
-            mermaidJsUri: panel.webview.asWebviewUri(mermaidJsUri).toString(),
+            mermaidJsUri: request.includeMermaid
+              ? panel.webview.asWebviewUri(mermaidJsUri).toString()
+              : undefined,
             nonce,
           });
         } catch (err) {

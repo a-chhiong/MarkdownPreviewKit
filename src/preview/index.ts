@@ -3,8 +3,9 @@ import '@plantuml/core/themes.js';
 import '@plantuml/core/openiconic.js';
 import '@plantuml/core/emoji.js';
 import { renderToString } from '@plantuml/core/plantuml.js';
+import { applyPreviewDocumentContract } from './documentContract';
 import { initExportWorker } from './exportWorker';
-import { createHydrator } from './hydrator';
+import { createHydrator, type Hydrator } from './hydrator';
 import { initStandalonePreview } from './standalone';
 import { observeThemeChanges } from './themeObserver';
 
@@ -36,19 +37,28 @@ globals.PLANTUML_STDLIB_LOADER = (url, ok, err) => {
   err(`Offline stdlib pack is not bundled: ${url}`);
 };
 
-const hydrator = createHydrator(renderToString);
+let hydrator: Hydrator | undefined;
 
 function boot(): void {
+  if (document.documentElement.dataset.mpkMode === 'export') {
+    // Short-lived export worker: do not construct the preview hydrator,
+    // standalone viewer, or theme observer.
+    initExportWorker(renderToString);
+    return;
+  }
+
+  hydrator = createHydrator(renderToString);
+  applyPreviewDocumentContract(document);
   initStandalonePreview(hydrator);
-  initExportWorker(renderToString);
   hydrator.hydrateAll();
   observeThemeChanges(() => {
-    hydrator.hydrateAll();
+    hydrator?.hydrateAll();
   });
 }
 
 window.addEventListener('vscode.markdown.updateContent', () => {
-  hydrator.hydrateAll();
+  applyPreviewDocumentContract(document);
+  hydrator?.hydrateAll();
 });
 
 if (document.readyState === 'loading') {

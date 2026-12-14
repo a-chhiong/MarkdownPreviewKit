@@ -14,5 +14,5 @@
     "noEmit": true
   },
   "include": ["src/preview/**/*.ts", "src/shared/**/*.ts", "src/export/mermaidExportEntry.ts"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["src/shared/markdownRenderer.ts", "node_modules", "dist"]
 }

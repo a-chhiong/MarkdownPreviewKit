@@ -521,3 +521,4 @@ auth.json
 .codex/
 .gemini/
 .mcp.json
+.samples

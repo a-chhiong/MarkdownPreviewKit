@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG } from '../src/config';
+import { DEFAULT_CONFIG, DEFAULT_MARKDOWN_PREVIEW_SETTINGS } from '../src/config';
 import {
   buildExportHtml,
   renderMarkdownForExport,
@@ -100,7 +100,7 @@ describe('htmlExporter', () => {
     ]);
 
     const bodyHtml = replacePlantUmlPlaceholders(plan.html, [{ svg: SAFE_SVG }]);
-    expect(bodyHtml).toContain('<figure class="mpk-plantuml"');
+    expect(bodyHtml).toContain('<figure class="mpk-plantuml plantuml puml"');
     expect(bodyHtml).toContain('<svg');
     expect(bodyHtml).not.toContain('mpk-puml-export');
 
@@ -192,7 +192,7 @@ describe('htmlExporter', () => {
     expect(html).toContain('<script nonce="test-nonce-123">');
     expect(html).toContain("script-src 'nonce-test-nonce-123' https://cdn.jsdelivr.net");
     expect(html).toContain('<svg');
-    expect(html).toContain('<figure class="mpk-mermaid"');
+    expect(html).toContain('<figure class="mpk-mermaid mermaid"');
     expect(html).not.toContain('mermaid.min.js');
     expect(html).not.toContain('plantuml.server');
     expect(html).not.toContain('localhost');
@@ -214,7 +214,7 @@ describe('htmlExporter', () => {
     expect(plan.mermaidBlocks).toHaveLength(1);
 
     const ok = replaceMermaidPlaceholders(plan.html, [{ svg: SAFE_SVG }]);
-    expect(ok).toContain('<figure class="mpk-mermaid"');
+    expect(ok).toContain('<figure class="mpk-mermaid mermaid"');
     expect(ok).toContain('<svg');
 
     const withError = replaceMermaidPlaceholders(plan.html, [
@@ -270,6 +270,117 @@ describe('htmlExporter', () => {
 
     const allowed = renderMarkdownForExport({ ...options, allowRawHtml: true });
     expect(allowed.html).toContain('<kbd>Ctrl</kbd>');
+  });
+
+  it('honors markdown.preview.frontMatter modes', () => {
+    const options = {
+      mode: 'offline' as const,
+      markdown: '---\ntitle: Test\nowner: Me\n---\n\n# Body',
+      document: { scheme: 'untitled', fsPath: '', uriString: 'untitled:Untitled-1' },
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    };
+
+    const hidden = renderMarkdownForExport({
+      ...options,
+      preview: { ...DEFAULT_MARKDOWN_PREVIEW_SETTINGS, frontMatter: 'hide' },
+    });
+    expect(hidden.html).not.toContain('title: Test');
+    expect(hidden.html).toContain('<h1 id="body">');
+
+    const code = renderMarkdownForExport({
+      ...options,
+      preview: { ...DEFAULT_MARKDOWN_PREVIEW_SETTINGS, frontMatter: 'codeBlock' },
+    });
+    expect(code.html).toContain('<code class="language-yaml">title: Test');
+
+    const table = renderMarkdownForExport({
+      ...options,
+      preview: { ...DEFAULT_MARKDOWN_PREVIEW_SETTINGS, frontMatter: 'table' },
+    });
+    expect(table.html).toContain('<th style="text-align:left">Key</th>');
+    expect(table.html).toContain('<td style="text-align:left">title</td>');
+    expect(table.html).toContain('<td style="text-align:left">Test</td>');
+  });
+
+  it('uses the MPE-compatible export DOM and hoists author CSS', () => {
+    const html = buildExportHtml({
+      mode: 'offline',
+      title: 'DOM contract',
+      bodyHtml: '<p>Body</p>',
+      previewCss: '',
+      authorStyles: ['.markdown-preview { max-width: 1200px; }'],
+      userStyles: [{ source: 'custom.css', css: '.custom { color: red; }' }],
+      maxWidth: 'none',
+      fontFamily: 'Georgia, serif',
+      fontSize: 18,
+      lineHeight: 1.7,
+      theme: 'light',
+    });
+
+    expect(html).toContain('<body for="html-export" data-mpk-mode="export">');
+    expect(html).toContain(
+      '<article class="markdown-body markdown-preview crossnote">',
+    );
+    expect(html).toContain('<html lang="en" data-mpk-theme="light">');
+    expect(html).toContain('--mpk-content-max-width: none;');
+    expect(html).toContain('--mpk-font-family: Georgia, serif;');
+    expect(html).toContain('--mpk-font-size: 18px;');
+    expect(html).toContain('--mpk-line-height: 1.7;');
+    expect(html).toContain('data-mpk-source="markdown.styles:custom.css"');
+    expect(html).toContain('data-mpk-source="author:1"');
+    expect(html).toContain('.markdown-preview { max-width: 1200px; }');
+    expect(html.indexOf('data-mpk-source="author:1"')).toBeGreaterThan(
+      html.indexOf('data-mpk-source="markdown.styles:custom.css"'),
+    );
+  });
+
+  it('can omit MPE compatibility aliases for exported HTML', () => {
+    const plan = renderMarkdownForExport({
+      mode: 'offline',
+      markdown: '```plantuml\nAlice -> Bob\n```',
+      document: { scheme: 'untitled', fsPath: '', uriString: 'untitled:Untitled-1' },
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+    });
+    const bodyHtml = replacePlantUmlPlaceholders(plan.html, [{ svg: SAFE_SVG }], 'fit', false);
+    const html = buildExportHtml({
+      mode: 'offline',
+      title: 'No aliases',
+      bodyHtml,
+      previewCss: '',
+      mpeCompat: false,
+    });
+
+    expect(html).toContain('<article class="markdown-body">');
+    expect(html).toContain('<figure class="mpk-plantuml"');
+    expect(html).not.toContain('markdown-preview crossnote');
+  });
+
+  it('renders export heading anchors, table wrappers, and raw HTML', () => {
+    const plan = renderMarkdownForExport({
+      mode: 'offline',
+      markdown: [
+        '## IF 回覆總覽',
+        '',
+        '<div class="if-summary-table">',
+        '',
+        '| A | B | C | D | E |',
+        '| :-- | :-- | :-- | :-- | :-- |',
+        '| 1 | 2 | 3 | 4 | 5 |',
+        '',
+        '</div>',
+      ].join('\n'),
+      document: makeDocInfo(makeTempDir()),
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+      rawHtml: 'sanitize',
+    });
+
+    expect(plan.hasRawHtml).toBe(true);
+    expect(plan.html).toContain('<h2 id="if-回覆總覽">');
+    expect(plan.html).toContain('class="if-summary-table"');
+    expect(plan.html).toContain('class="mpk-table-frame mpk-table-wide"');
   });
 
   it('builds a strict-CSP export worker shell', () => {

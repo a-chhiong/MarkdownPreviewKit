@@ -49,8 +49,11 @@ describe('markdownPlugin', () => {
 
     const html = md.render(src);
 
-    const matches = [...html.matchAll(/<div class="puml-preview code-line"[^>]*>/g)];
+    const matches = [
+      ...html.matchAll(/<div class="puml-preview plantuml puml code-line"[^>]*>/g),
+    ];
     expect(matches).toHaveLength(2);
+    expect(html).toContain('data-fit="fit"');
     expect(html).toContain('data-line="0"');
     expect(html).toContain('data-line="6"');
     expect(html).toContain('<code class="language-typescript">');
@@ -72,7 +75,9 @@ describe('markdownPlugin', () => {
     });
 
     const html = md.render('```uml-diagram\nA -> B\n```\n\n```plantuml\nC -> D\n```');
-    expect((html.match(/class="puml-preview code-line"/g) ?? []).length).toBe(1);
+    expect(
+      (html.match(/class="puml-preview plantuml puml code-line"/g) ?? []).length,
+    ).toBe(1);
     expect(html).toContain('<code class="language-plantuml">');
   });
 

@@ -1,3 +1,17 @@
+:root {
+  --mpk-page-bg: var(--vscode-editor-background, #ffffff);
+  --mpk-page-fg: var(--vscode-editor-foreground, #1f2328);
+  --mpk-muted: var(--vscode-descriptionForeground, #59636e);
+  --mpk-border: var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+  --mpk-code-bg: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.1));
+  --mpk-link: var(--vscode-textLink-foreground, #0969da);
+  --mpk-font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --mpk-font-size: 16px;
+  --mpk-line-height: 1.6;
+  --mpk-content-max-width: 1680px;
+  --mpk-page-pad-inline: clamp(0.25rem, 5vw - 2rem, 4rem);
+}
+
 .puml-preview {
   display: block;
   margin: 1em 0;
@@ -159,4 +173,110 @@ body[data-mpk-mode="standalone"] .mpk-stage-container {
 
 body[data-mpk-mode="standalone"] .mpk-diagram-card {
   margin: 0 0 1.25rem;
+}
+
+/* Heading anchors and MPE-compatible scrolling */
+[id] {
+  scroll-margin-top: 1.5rem;
+}
+
+body.mpk-resizing,
+body.mpk-resizing * {
+  user-select: none;
+  cursor: ns-resize;
+}
+
+/* Responsive Markdown tables */
+.mpk-table-frame {
+  position: relative;
+  max-width: 100%;
+  margin: 1em 0;
+}
+
+.mpk-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-gutter: auto;
+  border: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  border-radius: 8px;
+  background: var(--mpk-page-bg, var(--vscode-editor-background, transparent));
+  box-shadow:
+    inset 18px 0 18px -18px rgba(0, 0, 0, 0.22),
+    inset -18px 0 18px -18px rgba(0, 0, 0, 0.22);
+}
+
+.mpk-table-scroll:focus-visible {
+  outline: 2px solid var(--mpk-link, var(--vscode-focusBorder, #007fd4));
+  outline-offset: 2px;
+}
+
+.mpk-table-scroll > table {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.mpk-table-scroll > table th,
+.mpk-table-scroll > table td {
+  padding: 6px 13px;
+  border: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  vertical-align: top;
+}
+
+.mpk-table-wide .mpk-table-scroll {
+  scrollbar-gutter: stable;
+}
+
+.mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
+.mpk-table-wide .mpk-table-scroll > table > tbody > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--mpk-page-bg, var(--vscode-editor-background, transparent));
+  box-shadow: 1px 0 0 var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+}
+
+.mpk-table-wide .mpk-table-scroll > table > tbody > tr:nth-child(2n) > td:first-child {
+  background: var(--mpk-code-bg, var(--vscode-textCodeBlock-background, transparent));
+}
+
+@media print {
+  .mpk-table-frame,
+  .mpk-table-scroll {
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .mpk-table-scroll > table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
+  .mpk-table-wide .mpk-table-scroll > table > tbody > tr > td:first-child {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* PlantUML fit modes (SVG itself lives in the viewer Shadow DOM) */
+.puml-preview[data-fit="fit"],
+.puml-preview[data-fit="stretch"] {
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .mpk-table-scroll > table th,
+  .mpk-table-scroll > table td {
+    padding: 0.4rem 0.55rem;
+  }
 }

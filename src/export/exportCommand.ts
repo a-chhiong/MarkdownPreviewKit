@@ -2,25 +2,41 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type * as vscode from 'vscode';
-import { getMarkdownPreviewKitConfig } from '../config';
+import {
+  getMarkdownPreviewKitConfig,
+  getMarkdownPreviewSettings,
+  type ExportRawHtmlMode,
+  type ExportTheme,
+  type MarkdownPreviewSettings,
+} from '../config';
 import { expandMermaidIncludes, type MermaidIncludeResult } from '../mermaid/includeResolver';
+import { isPathInsideRoot } from '../plantuml/includeResolver';
+import { sanitizeCssText } from '../shared/cssSafety';
 import {
   buildExportHtml,
   collectImageSources,
   renderMarkdownForExport,
   replaceMermaidPlaceholders,
   replacePlantUmlPlaceholders,
+  type ExportMarkdownPlan,
+  type ExportUserStyle,
   type HtmlExportMode,
-  type RenderedPlantUmlBlock,
 } from './htmlDocumentBuilder';
 import { getMarkdownPreviewTabInput, isUriLike } from './exportTarget';
 import { createLocalImageInliner, type ExportImageResolution } from './localImageInliner';
-import { getDefaultExportUri, PlantUmlBatchRenderer } from './plantumlBatchRenderer';
+import {
+  getDefaultExportUri,
+  PlantUmlBatchRenderer,
+  type CombinedRenderResult,
+} from './plantumlBatchRenderer';
 import { fetchRemoteImages, isRemoteImageSource } from './remoteImageFetcher';
 
 export const EXPORT_HTML_COMMAND = 'markdownPreviewKit.markdown.exportHtml';
 export const EXPORT_HTML_OFFLINE_COMMAND = 'markdownPreviewKit.markdown.exportHtmlOffline';
 export const EXPORT_HTML_CDN_COMMAND = 'markdownPreviewKit.markdown.exportHtmlCdn';
+
+const MAX_USER_CSS_BYTES = 512 * 1024;
+const previewCssCache = new Map<string, string>();
 
 interface ExportModeItem extends vscode.QuickPickItem {
   readonly mode: HtmlExportMode;
@@ -31,14 +47,14 @@ const EXPORT_MODE_ITEMS: readonly ExportModeItem[] = [
     label: '$(file-code) Offline (self-contained)',
     description: 'Recommended',
     detail:
-      'Inlines the stylesheet, PlantUML SVGs, and local/remote images. The exported file needs no network.',
+      'Inlines the stylesheet, PlantUML/Mermaid SVGs, and local/remote images. The exported file needs no network.',
     mode: 'offline',
   },
   {
     label: '$(globe) CDN Hosted',
     description: 'Requires internet',
     detail:
-      'Loads pinned, SRI-verified CDN assets for math, Mermaid, and syntax highlighting. Images are embedded.',
+      'Loads pinned, SRI-verified CDN assets for math and syntax highlighting. Diagrams, author CSS, and images are embedded.',
     mode: 'cdn',
   },
 ];
@@ -154,11 +170,125 @@ function readPreviewCss(extensionUri: vscode.Uri): string {
   if (extensionUri.scheme !== 'file') {
     return '';
   }
+  const key = extensionUri.fsPath;
+  const cached = previewCssCache.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
   try {
-    return fs.readFileSync(path.join(extensionUri.fsPath, 'dist', 'preview.css'), 'utf8');
+    const css = fs.readFileSync(
+      path.join(extensionUri.fsPath, 'dist', 'preview.css'),
+      'utf8',
+    );
+    previewCssCache.set(key, css);
+    return css;
   } catch {
+    previewCssCache.set(key, '');
     return '';
   }
+}
+
+function collectUserStyles(
+  doc: vscode.TextDocument,
+  allowedRoot: string | undefined,
+  preview: MarkdownPreviewSettings,
+): { styles: ExportUserStyle[]; warnings: string[] } {
+  const styles: ExportUserStyle[] = [];
+  const warnings: string[] = [];
+  if (doc.uri.scheme !== 'file' || preview.styles.length === 0) {
+    return { styles, warnings };
+  }
+
+  const root = allowedRoot ?? path.dirname(doc.uri.fsPath);
+  let canonicalRoot: string;
+  try {
+    canonicalRoot = fs.realpathSync(root);
+  } catch {
+    canonicalRoot = path.resolve(root);
+  }
+
+  for (const rawEntry of preview.styles) {
+    const entry = rawEntry.trim();
+    if (entry.length === 0) {
+      continue;
+    }
+
+    if (/^[a-z][a-z0-9+.-]*:/i.test(entry)) {
+      warnings.push(
+        /^https?:/i.test(entry)
+          ? `Remote markdown.styles entry skipped for offline export: ${entry}`
+          : `Unsupported markdown.styles entry skipped: ${entry}`,
+      );
+      continue;
+    }
+
+    const candidates = path.isAbsolute(entry)
+      ? [entry]
+      : [
+          path.resolve(root, entry),
+          path.resolve(path.dirname(doc.uri.fsPath), entry),
+        ];
+    let canonical: string | undefined;
+    for (const candidate of candidates) {
+      try {
+        canonical = fs.realpathSync(candidate);
+        break;
+      } catch {
+        // Try the next base directory.
+      }
+    }
+    if (!canonical) {
+      warnings.push(`markdown.styles file not found: ${entry}`);
+      continue;
+    }
+
+    if (!isPathInsideRoot(canonicalRoot, canonical)) {
+      warnings.push(`markdown.styles entry is outside the workspace: ${entry}`);
+      continue;
+    }
+
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(canonical);
+    } catch {
+      warnings.push(`markdown.styles file could not be read: ${entry}`);
+      continue;
+    }
+    if (!stat.isFile() || stat.size > MAX_USER_CSS_BYTES) {
+      warnings.push(`markdown.styles entry skipped (not a file or larger than 512 KiB): ${entry}`);
+      continue;
+    }
+
+    let css: string;
+    try {
+      css = fs.readFileSync(canonical, 'utf8');
+    } catch {
+      warnings.push(`markdown.styles file could not be read: ${entry}`);
+      continue;
+    }
+
+    const sanitized = sanitizeCssText(css);
+    if (!sanitized.safe) {
+      warnings.push(`markdown.styles entry skipped because it contains unsafe CSS: ${entry}`);
+      continue;
+    }
+
+    styles.push({ source: path.basename(canonical), css: sanitized.css });
+  }
+
+  return { styles, warnings };
+}
+
+function resolveExportTheme(
+  vscodeApi: typeof vscode,
+  theme: ExportTheme,
+): 'light' | 'dark' {
+  if (theme !== 'auto') {
+    return theme;
+  }
+  const kind = vscodeApi.window.activeColorTheme?.kind;
+  // ColorThemeKind.Dark = 2, HighContrast = 3.
+  return kind === 2 || kind === 3 ? 'dark' : 'light';
 }
 
 function getDocumentTitle(doc: vscode.TextDocument): string {
@@ -192,12 +322,14 @@ async function exportMarkdownHtml(
   }
 
   const config = getMarkdownPreviewKitConfig(vscodeApi, doc.uri);
+  const preview = getMarkdownPreviewSettings(vscodeApi, doc.uri);
+  const allowedRoot = resolveAllowedRoot(vscodeApi, doc.uri);
   const sourceMarkdown = doc.getText();
   const mermaidIncludes: MermaidIncludeResult =
     doc.uri.scheme === 'file'
       ? expandMermaidIncludes(sourceMarkdown, {
           documentPath: doc.uri.fsPath,
-          allowedRoot: resolveAllowedRoot(vscodeApi, doc.uri),
+          allowedRoot,
         })
       : { markdown: sourceMarkdown, includedPaths: [], warnings: [] };
   const markdown = mermaidIncludes.markdown;
@@ -233,24 +365,35 @@ async function exportMarkdownHtml(
   const inlineImage = (src: string): ExportImageResolution | undefined =>
     remoteImages.get(src) ?? localImage?.(src);
 
-  const plan = renderMarkdownForExport({
-    mode,
-    markdown,
-    document: {
-      scheme: doc.uri.scheme,
-      fsPath: doc.uri.fsPath,
-      uriString: doc.uri.toString(),
-    },
-    allowedRoot: resolveAllowedRoot(vscodeApi, doc.uri),
-    plantuml: config.plantuml,
-    github: config.github,
-    inlineImage,
-  });
+  const userStyles = collectUserStyles(doc, allowedRoot, preview);
+  const exportTheme = resolveExportTheme(vscodeApi, config.export.theme);
 
-  let rendered: RenderedPlantUmlBlock[] = [];
-  if (plan.blocks.length > 0) {
+  const renderPlan = (rawHtml: ExportRawHtmlMode): ExportMarkdownPlan =>
+    renderMarkdownForExport({
+      mode,
+      markdown,
+      document: {
+        scheme: doc.uri.scheme,
+        fsPath: doc.uri.fsPath,
+        uriString: doc.uri.toString(),
+      },
+      allowedRoot,
+      plantuml: config.plantuml,
+      github: config.github,
+      preview,
+      rawHtml,
+      inlineImage,
+    });
+
+  let plan = renderPlan(config.export.rawHtml);
+  let sanitizeRequested = config.export.rawHtml === 'sanitize' && plan.hasRawHtml;
+  const needsWorker =
+    plan.blocks.length > 0 || plan.mermaidBlocks.length > 0 || sanitizeRequested;
+
+  let combined: CombinedRenderResult | undefined;
+  if (needsWorker) {
     try {
-      rendered = await vscodeApi.window.withProgress(
+      combined = await vscodeApi.window.withProgress(
         {
           location: vscodeApi.ProgressLocation.Notification,
           title:
@@ -260,9 +403,10 @@ async function exportMarkdownHtml(
           cancellable: true,
         },
         async (_progress, token) =>
-          batchRenderer.render(plan.blocks, {
+          batchRenderer.renderAll(plan.blocks, plan.mermaidBlocks, {
             cancellationToken: token,
-            themeMode: 'light',
+            themeMode: exportTheme,
+            ...(sanitizeRequested ? { html: plan.html } : {}),
           }),
       );
     } catch (err) {
@@ -271,42 +415,41 @@ async function exportMarkdownHtml(
       }
       const message = getErrorMessage(err);
       void vscodeApi.window.showWarningMessage(
-        `PlantUML batch rendering failed; exporting with error cards instead. ${message}`,
+        `Diagram rendering failed; exporting with error cards instead. ${message}`,
       );
-      rendered = plan.blocks.map(() => ({ error: message }));
-    }
-  }
-
-  let mermaidRendered: RenderedPlantUmlBlock[] = [];
-  if (plan.mermaidBlocks.length > 0) {
-    try {
-      mermaidRendered = await vscodeApi.window.withProgress(
-        {
-          location: vscodeApi.ProgressLocation.Notification,
-          title: 'Rendering Mermaid diagrams',
-          cancellable: true,
-        },
-        async (_progress, token) =>
-          batchRenderer.renderMermaid(plan.mermaidBlocks, {
-            cancellationToken: token,
-            themeMode: 'light',
-          }),
-      );
-    } catch (err) {
-      if (isCancellationError(err)) {
-        return;
+      if (sanitizeRequested) {
+        plan = renderPlan('escape');
+        sanitizeRequested = false;
       }
-      const message = getErrorMessage(err);
-      void vscodeApi.window.showWarningMessage(
-        `Mermaid batch rendering failed; exporting with error cards instead. ${message}`,
-      );
-      mermaidRendered = plan.mermaidBlocks.map(() => ({ error: message }));
+      combined = {
+        plantuml: plan.blocks.map(() => ({ error: message })),
+        mermaid: plan.mermaidBlocks.map(() => ({ error: message })),
+      };
     }
   }
 
+  if (sanitizeRequested && combined?.html === undefined) {
+    const message = combined?.error ?? 'Author HTML sanitization failed.';
+    void vscodeApi.window.showWarningMessage(
+      `Raw HTML could not be sanitized; exporting with HTML escaped instead. ${message}`,
+    );
+    plan = renderPlan('escape');
+    sanitizeRequested = false;
+  }
+
+  const rendered = combined?.plantuml ?? [];
+  const mermaidRendered = combined?.mermaid ?? [];
+  const bodySource = combined?.html ?? plan.html;
   const bodyHtml = replaceMermaidPlaceholders(
-    replacePlantUmlPlaceholders(plan.html, rendered),
+    replacePlantUmlPlaceholders(
+      bodySource,
+      rendered,
+      config.plantuml.fitMode,
+      config.compat.mpeDom,
+    ),
     mermaidRendered,
+    config.plantuml.fitMode,
+    config.compat.mpeDom,
   );
   const html = buildExportHtml({
     mode,
@@ -314,6 +457,14 @@ async function exportMarkdownHtml(
     bodyHtml,
     previewCss: readPreviewCss(deps.extensionUri),
     nonce: crypto.randomBytes(16).toString('base64'),
+    authorStyles: combined?.styles,
+    userStyles: userStyles.styles,
+    maxWidth: config.export.maxWidth,
+    fontFamily: preview.fontFamily,
+    fontSize: preview.fontSize,
+    lineHeight: preview.lineHeight,
+    theme: exportTheme,
+    mpeCompat: config.compat.mpeDom,
   });
 
   const defaultUri =
@@ -339,7 +490,12 @@ async function exportMarkdownHtml(
     return;
   }
 
-  const exportWarnings = [...mermaidIncludes.warnings, ...plan.imageWarnings];
+  const exportWarnings = [
+    ...mermaidIncludes.warnings,
+    ...plan.imageWarnings,
+    ...userStyles.warnings,
+    ...(combined?.warnings ?? []),
+  ];
   if (exportWarnings.length > 0) {
     const shown = exportWarnings.slice(0, 3).join(' ');
     const more = exportWarnings.length > 3 ? ` (+${exportWarnings.length - 3} more)` : '';

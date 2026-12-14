@@ -18,6 +18,12 @@ const SAFE_SVG =
 
 interface MockOptions {
   readonly results?: unknown;
+  readonly renderAll?: {
+    readonly plantuml?: unknown;
+    readonly mermaid?: unknown;
+    readonly html?: string;
+    readonly styles?: string[];
+  };
   readonly autoReady?: boolean;
   readonly autoRespond?: boolean;
 }
@@ -29,6 +35,7 @@ function createMockVscode(options: MockOptions = {}) {
   let disposeListener: (() => void) | undefined;
   let disposeSubscriptionActive = false;
   let panelDisposed = false;
+  let panelHtml = '';
   const postedMessages: unknown[] = [];
 
   const webview = {
@@ -42,11 +49,26 @@ function createMockVscode(options: MockOptions = {}) {
         message && typeof message === 'object'
           ? (message as { type?: unknown }).type
           : undefined;
-      if (autoRespond && (type === 'renderBatch' || type === 'renderMermaidBatch')) {
+      if (
+        autoRespond &&
+        (type === 'renderBatch' || type === 'renderMermaidBatch' || type === 'renderAll')
+      ) {
         queueMicrotask(() => {
+          const requestId = (message as { requestId?: unknown }).requestId;
+          if (type === 'renderAll') {
+            messageListener?.({
+              type: 'renderAllResult',
+              requestId,
+              plantuml: options.renderAll?.plantuml ?? options.results ?? [{ svg: SAFE_SVG }],
+              mermaid: options.renderAll?.mermaid ?? options.results ?? [{ svg: SAFE_SVG }],
+              html: options.renderAll?.html,
+              styles: options.renderAll?.styles,
+            });
+            return;
+          }
           messageListener?.({
             type: type === 'renderMermaidBatch' ? 'renderMermaidBatchResult' : 'renderBatchResult',
-            requestId: (message as { requestId?: unknown }).requestId,
+            requestId,
             results: options.results ?? [{ svg: SAFE_SVG }],
           });
         });
@@ -62,9 +84,10 @@ function createMockVscode(options: MockOptions = {}) {
       };
     },
     get html(): string {
-      return '';
+      return panelHtml;
     },
-    set html(_value: string) {
+    set html(value: string) {
+      panelHtml = value;
       if (autoReady) {
         queueMicrotask(() => messageListener?.({ type: 'exportWorkerReady' }));
       }
@@ -109,6 +132,9 @@ function createMockVscode(options: MockOptions = {}) {
     panel,
     postedMessages,
     isDisposed: () => panelDisposed,
+    workerHtml: () => panelHtml,
+    panelCount: () => (vscodeApi.window.createWebviewPanel as ReturnType<typeof vi.fn>).mock
+      .calls.length,
   };
 }
 
@@ -159,6 +185,60 @@ describe('PlantUmlBatchRenderer', () => {
       Buffer.from(batchMessage.blocks![0]!.sourceBase64!, 'base64').toString('utf8'),
     ).toBe('graph TD; A-->B;');
     expect(mock.isDisposed()).toBe(true);
+  });
+
+  it('renders PlantUML, Mermaid, and HTML in one worker panel', async () => {
+    const mock = createMockVscode({
+      renderAll: {
+        plantuml: [{ svg: SAFE_SVG }],
+        mermaid: [{ svg: SAFE_SVG }],
+        html: '<div class="if-summary-table">safe</div>',
+        styles: ['.markdown-preview { max-width: 1200px; }'],
+      },
+    });
+    const renderer = new PlantUmlBatchRenderer(mock.vscodeApi, {
+      fsPath: 'C:\\extension',
+    } as import('vscode').Uri);
+
+    const result = await renderer.renderAll(
+      [BLOCK],
+      ['graph TD; A-->B;'],
+      { html: '<script>bad</script><div>body</div>' },
+    );
+
+    expect(result.plantuml).toEqual([{ svg: SAFE_SVG }]);
+    expect(result.mermaid).toEqual([{ svg: SAFE_SVG }]);
+    expect(result.html).toContain('if-summary-table');
+    expect(result.styles).toEqual(['.markdown-preview { max-width: 1200px; }']);
+    expect(mock.panelCount()).toBe(1);
+    expect(mock.workerHtml()).toContain('mermaidExport.js');
+
+    const batchMessage = mock.postedMessages.find(
+      (message) =>
+        Boolean(message) &&
+        typeof message === 'object' &&
+        (message as { type?: unknown }).type === 'renderAll',
+    ) as { blocks?: unknown[]; mermaidBlocks?: unknown[]; html?: string };
+    expect(batchMessage.blocks).toHaveLength(1);
+    expect(batchMessage.mermaidBlocks).toHaveLength(1);
+    expect(batchMessage.html).toContain('<script>bad</script>');
+    expect(mock.isDisposed()).toBe(true);
+  });
+
+  it('omits the Mermaid bundle for PlantUML-only exports', async () => {
+    const mock = createMockVscode({
+      renderAll: {
+        plantuml: [{ svg: SAFE_SVG }],
+        mermaid: [],
+      },
+    });
+    const renderer = new PlantUmlBatchRenderer(mock.vscodeApi, {
+      fsPath: 'C:\\extension',
+    } as import('vscode').Uri);
+
+    const result = await renderer.renderAll([BLOCK], []);
+    expect(result.plantuml).toEqual([{ svg: SAFE_SVG }]);
+    expect(mock.workerHtml()).not.toContain('mermaidExport.js');
   });
 
   it('rejects when the worker reports an invalid result payload', async () => {

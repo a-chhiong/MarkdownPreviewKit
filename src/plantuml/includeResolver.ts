@@ -122,6 +122,16 @@ export function resolveLocalIncludes(
   const maxDepth = Math.max(1, options.maxDepth ?? DEFAULT_MAX_DEPTH);
   const maxTotalBytes = Math.max(1024, options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES);
 
+  const rootTargets = extractLocalTargets(diagramSource);
+  if (rootTargets.length === 0) {
+    // Most fences have no includes. Avoid synchronous realpath/stat calls and
+    // return an empty map immediately.
+    return {
+      payload: { rootBase: VIRTUAL_WS_PREFIX, files: {} },
+      watchedPaths: [],
+    };
+  }
+
   let canonicalRoot: string;
   let canonicalDocDir: string;
   try {
@@ -153,12 +163,13 @@ export function resolveLocalIncludes(
     currentDir: string,
     depth: number,
     ancestors: Set<string>,
+    knownTargets?: readonly string[],
   ): void {
     if (depth > maxDepth) {
       return;
     }
 
-    const targets = extractLocalTargets(sourceText);
+    const targets = knownTargets ?? extractLocalTargets(sourceText);
     for (const relTarget of targets) {
       // Accept both separators so a diagram authored on Windows also resolves
       // on macOS/Linux, and vice versa.
@@ -219,7 +230,7 @@ export function resolveLocalIncludes(
     }
   }
 
-  visit(diagramSource, canonicalDocDir, 1, new Set<string>());
+  visit(diagramSource, canonicalDocDir, 1, new Set<string>(), rootTargets);
 
   return {
     payload: {

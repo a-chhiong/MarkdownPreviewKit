@@ -87,17 +87,36 @@ export const CDN_INIT_SCRIPT = `(function () {
  */
 export const EXPORT_BASE_CSS = `
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --mpk-page-bg: #ffffff;
   --mpk-page-fg: #1f2328;
   --mpk-muted: #59636e;
   --mpk-border: #d1d9e0;
   --mpk-code-bg: #f6f8fa;
   --mpk-link: #0969da;
+  --mpk-content-max-width: 1680px;
+  --mpk-page-pad-inline: clamp(0.25rem, 5vw - 2rem, 4rem);
+  --mpk-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --mpk-font-size: 16px;
+  --mpk-line-height: 1.6;
+}
+
+:root[data-mpk-theme="dark"] {
+  color-scheme: dark;
+  --mpk-page-bg: #0d1117;
+  --mpk-page-fg: #e6edf3;
+  --mpk-muted: #9198a1;
+  --mpk-border: #3d444d;
+  --mpk-code-bg: #151b23;
+  --mpk-link: #4493f8;
+}
+
+:root[data-mpk-theme="auto"] {
+  color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root[data-mpk-theme="auto"] {
     --mpk-page-bg: #0d1117;
     --mpk-page-fg: #e6edf3;
     --mpk-muted: #9198a1;
@@ -109,54 +128,90 @@ export const EXPORT_BASE_CSS = `
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
 
 body {
   margin: 0;
   padding: 0;
   background: var(--mpk-page-bg);
   color: var(--mpk-page-fg);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: var(--mpk-font-family);
+  font-size: var(--mpk-font-size);
+  line-height: var(--mpk-line-height);
 }
 
 .mpk-export-page {
-  max-width: 1012px;
-  margin: 0 auto;
-  padding: 2rem 1rem 3rem;
+  width: 100%;
+  padding-block: clamp(1rem, 2vw, 2rem) clamp(2rem, 3vw, 3rem);
 }
 
-.mpk-export-page .markdown-body {
-  max-width: none;
-  margin: 0;
-  padding: 0;
+/*
+ * Keep the content width independent from the page gutters. The article owns
+ * the padding, so author CSS that sets width: 100% plus its own padding still
+ * spans the full page like an MPE export, while the default layout reaches the
+ * full 1680px content width at 1920px.
+ */
+.mpk-export-page > .markdown-body {
+  max-width: calc(var(--mpk-content-max-width) + var(--mpk-page-pad-inline) + var(--mpk-page-pad-inline));
+  margin-inline: auto;
+  padding-block: 0;
+  padding-inline:
+    max(var(--mpk-page-pad-inline), env(safe-area-inset-left, 0px))
+    max(var(--mpk-page-pad-inline), env(safe-area-inset-right, 0px));
   background: transparent;
 }
 
-.mpk-export-footer {
-  max-width: 1012px;
-  margin: 0 auto;
-  padding: 0 1rem 2rem;
-  color: var(--mpk-muted);
-  font-size: 0.8rem;
+[id] {
+  scroll-margin-top: 1.5rem;
 }
 
-.mpk-plantuml {
+.mpk-plantuml,
+.mpk-mermaid {
   display: block;
   margin: 1.25em 0;
-  padding: 0.75rem;
+  padding: 0.75rem 0;
   overflow-x: auto;
   border: 1px solid var(--mpk-border);
-  border-radius: 6px;
-  background: #ffffff;
+  border-radius: 8px;
+  background: var(--mpk-page-bg);
+  text-align: center;
 }
 
-.mpk-plantuml svg {
+.mpk-plantuml svg,
+.mpk-mermaid svg {
   display: block;
   max-width: 100%;
   height: auto;
   margin: 0 auto;
+}
+
+.mpk-plantuml[data-fit="fit"] svg,
+.mpk-mermaid[data-fit="fit"] svg {
+  width: 100%;
+  max-width: 100%;
+}
+
+.mpk-plantuml[data-fit="actual"] svg,
+.mpk-mermaid[data-fit="actual"] svg {
+  width: auto;
+  max-width: 100%;
+}
+
+.mpk-plantuml[data-fit="stretch"] svg,
+.mpk-mermaid[data-fit="stretch"] svg {
+  width: 100%;
+  max-width: none;
+}
+
+@media print {
+  .mpk-plantuml,
+  .mpk-mermaid {
+    break-inside: avoid;
+    max-height: none;
+  }
 }
 
 .mpk-puml-error {
@@ -192,22 +247,6 @@ body {
   font-size: 0.85rem;
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-.mpk-mermaid {
-  margin: 1.25em 0;
-  padding: 1rem;
-  overflow-x: auto;
-  border: 1px solid var(--mpk-border);
-  border-radius: 6px;
-  background: var(--mpk-code-bg);
-  color: var(--mpk-page-fg);
-  text-align: center;
-}
-
-.mpk-mermaid svg {
-  max-width: 100%;
-  height: auto;
 }
 
 .mpk-mermaid-error {
@@ -257,8 +296,114 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
 .footnotes-sep { border: 0; border-top: 1px solid var(--mpk-border); margin: 1.75em 0 1em; }
 .footnote-backref { text-decoration: none; margin-left: 0.25em; }
 
+/* Responsive Markdown tables */
+.mpk-table-frame {
+  position: relative;
+  max-width: 100%;
+  margin: 1em 0;
+}
+
+.mpk-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-gutter: auto;
+  border: 1px solid var(--mpk-border);
+  border-radius: 8px;
+  background: var(--mpk-page-bg);
+  box-shadow:
+    inset 18px 0 18px -18px rgba(0, 0, 0, 0.22),
+    inset -18px 0 18px -18px rgba(0, 0, 0, 0.22);
+}
+
+.mpk-table-scroll:focus-visible {
+  outline: 2px solid var(--mpk-link);
+  outline-offset: 2px;
+}
+
+.mpk-table-scroll > table {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.mpk-table-scroll > table th,
+.mpk-table-scroll > table td {
+  padding: 6px 13px;
+  border: 1px solid var(--mpk-border);
+  vertical-align: top;
+}
+
+.mpk-table-wide .mpk-table-scroll {
+  scrollbar-gutter: stable;
+}
+
+.mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
+.mpk-table-wide .mpk-table-scroll > table > tbody > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--mpk-page-bg);
+  box-shadow: 1px 0 0 var(--mpk-border);
+}
+
+.mpk-table-wide .mpk-table-scroll > table > tbody > tr:nth-child(2n) > td:first-child {
+  background: var(--mpk-code-bg);
+}
+
+@media (max-width: 640px) {
+  .mpk-table-scroll > table th,
+  .mpk-table-scroll > table td {
+    padding: 0.4rem 0.55rem;
+  }
+
+  .mpk-plantuml,
+  .mpk-mermaid {
+    padding: 0.25rem 0;
+    border-radius: 4px;
+  }
+}
+
+@media print {
+  .mpk-export-page > .markdown-body {
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  .mpk-table-frame,
+  .mpk-table-scroll {
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .mpk-table-scroll > table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
+  .mpk-table-wide .mpk-table-scroll > table > tbody > tr > td:first-child {
+    position: static;
+    box-shadow: none;
+  }
+
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  @page { margin: 12mm; }
+}
+
 @media (max-width: 767px) {
-  .mpk-export-page { padding: 1rem 0.75rem 2rem; }
+  .mpk-export-page {
+    padding-block: 1rem 2rem;
+  }
 }
 `.trim();
 
@@ -278,14 +423,24 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
   --mpk-body-link: #0969da;
   color: var(--mpk-body-fg);
   background: var(--mpk-body-bg);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: var(--mpk-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
+  font-size: var(--mpk-font-size, 16px);
+  line-height: var(--mpk-line-height, 1.6);
   word-wrap: break-word;
 }
 
+:root[data-mpk-theme="dark"] .markdown-body {
+  --mpk-body-fg: #e6edf3;
+  --mpk-body-bg: #0d1117;
+  --mpk-body-muted: #9198a1;
+  --mpk-body-border: #3d444d;
+  --mpk-body-border-muted: #30363d;
+  --mpk-body-code-bg: #151b23;
+  --mpk-body-link: #4493f8;
+}
+
 @media (prefers-color-scheme: dark) {
-  .markdown-body {
+  :root[data-mpk-theme="auto"] .markdown-body {
     --mpk-body-fg: #e6edf3;
     --mpk-body-bg: #0d1117;
     --mpk-body-muted: #9198a1;
@@ -345,12 +500,16 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
 }
 
 .markdown-body table {
-  display: block;
-  width: max-content;
-  max-width: 100%;
-  overflow: auto;
   border-spacing: 0;
   border-collapse: collapse;
+}
+
+.markdown-body .mpk-table-scroll > table {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .markdown-body table th, .markdown-body table td {
