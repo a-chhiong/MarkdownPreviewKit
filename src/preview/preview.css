@@ -25,7 +25,7 @@ body.vscode-dark {
   display: block;
   margin: 1em 0;
   color: var(--vscode-descriptionForeground, inherit);
-  font-style: italic;
+  font-style: normal;
 }
 
 body[data-mpk-mode="preview"] .puml-preview {
