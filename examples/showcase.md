@@ -101,7 +101,7 @@ stop
 
 ## 5. Local `!include`
 
-Resolves `examples/shared.puml` safely within the workspace boundary and refreshes on edits to `shared.puml`.
+### Resolves `examples/shared.puml` safely within the workspace boundary and refreshes on edits to `shared.puml`.
 
 ```plantuml
 @startuml
@@ -112,6 +112,14 @@ Preview -> Host : Parse fenced block + !include
 Host --> Preview : Base64 payload + includes map
 Preview -> Engine : Render with scoped PLANTUML_FILE_LOADER
 Engine --> Preview : Vector SVG
+@enduml
+```
+
+### Resolves `examples/測試/sample.puml` safely within the workspace boundary and refreshes on edits to `sample.puml`.
+
+```plantuml
+@startuml
+!include ./測試/sample.puml
 @enduml
 ```
 

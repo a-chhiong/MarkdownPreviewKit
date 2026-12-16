@@ -1,0 +1,97 @@
+@startuml
+' --- Configuration & Theme Setup ---
+skinparam linetype polyline
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 150
+
+' --- Global Skinparam Color Overrides ---
+skinparam actor {
+    BackgroundColor #2C3E50
+    BorderColor #2C3E50
+    FontColor #2C3E50
+}
+
+skinparam rectangle {
+    BackgroundColor #F8F9FA
+    BorderColor #BDC3C7
+    FontColor #2C3E50
+}
+
+skinparam database {
+    BackgroundColor #EAEDED
+    BorderColor #34495E
+    FontColor #2C3E50
+}
+
+skinparam note {
+    BackgroundColor #FEF9E7
+    BorderColor #F39C12
+    FontColor #7D6608
+    FontSize 11
+}
+
+skinparam arrow {
+    Color #34495E
+    FontColor #2C3E50
+    FontSize 11
+}
+
+title AWS Architecture — Production & Stage (with IP Whitelisting)
+
+' --- Actors & External Network ---
+actor "User" as user
+
+rectangle "🌐 Internet" as internet_cloud #FFFFFF {
+    rectangle "DNS\n--\nportal.example.com" as dns #EBF5FB
+}
+
+' --- AWS Infrastructure Cloud Boundary ---
+rectangle "☁️ AWS Cloud" as aws_boundary #FFFFFF {
+
+    ' Public Facing Layer
+    rectangle "VPC Public Subnet [Dashed]" as public_subnet #FDF2E9 {
+        rectangle "ALB - Frontend\n--\n(Injects X-Forwarded-For)" as alb_fe #FBEEE6
+    }
+
+    ' Web Tier (Private)
+    rectangle "VPC Private Subnet (Web Tier) [Dashed]" as private_subnet_web #EAEDED {
+        
+        rectangle "EC2 - WEB-01" as ec2_fe1 #FFFFFF {
+            rectangle "IIS Frontend\n--\n• URLRewrite\n• Reverse Proxy" as iis1 #FFFFFF
+        }
+        
+        rectangle "EC2 - WEB-02" as ec2_fe2 #FFFFFF {
+            rectangle "IIS Frontend\n--\n• URLRewrite\n• Reverse Proxy" as iis2 #FFFFFF
+        }
+    }
+
+    ' Application & Data Tier (Private)
+    rectangle "VPC Private Subnet (App/Data Tier) [Dashed]" as private_subnet_api #EAECEE {
+        
+        rectangle "EC2 - APP-01\n--\nIIS Backend\n(.NET Core API)" as ec2_be1 #FFFFFF
+        rectangle "EC2 - APP-02\n--\nIIS Backend\n(.NET Core API)" as ec2_be2 #FFFFFF
+                
+        database "SQL Server\nPrimary Listener" as sql_db #E8F8F5 {
+            [Instance - MainDB]
+        }
+    }
+}
+
+' --- Architectural Flow Routing ---
+
+user -down-> dns : **HTTPS Request** (Port 443)
+dns -down-> alb_fe : **Routes Context Paths:**\n~/app ➠ Production\n~/app-staging ➠ Stage
+
+alb_fe --> ec2_fe1
+alb_fe --> ec2_fe2
+
+' Reverse Proxy Routing (Frontend to Backend)
+ec2_fe1 -down-> ec2_be1 : **Reverse Proxy:**\n~/app/api\n~/app-staging/api
+ec2_fe2 -down-> ec2_be2 : **Reverse Proxy:**\n~/app/api\n~/app-staging/api
+
+' Storage & Cache Access Layer
+ec2_be1 -down-> sql_db
+ec2_be2 -down-> sql_db
+
+@enduml
