@@ -92,11 +92,12 @@ export const EXPORT_BASE_CSS = `
   --mpk-page-fg: #1f2328;
   --mpk-muted: #59636e;
   --mpk-border: #d1d9e0;
-  --mpk-code-bg: #f6f8fa;
+  --mpk-table-border: rgba(0, 0, 0, 0.18);
+  --mpk-code-bg: #f3f3f3;
   --mpk-link: #0969da;
   --mpk-content-max-width: 1680px;
   --mpk-page-pad-inline: clamp(0.25rem, 5vw - 2rem, 4rem);
-  --mpk-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --mpk-font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --mpk-font-size: 14px;
   --mpk-line-height: 1.5;
 }
@@ -107,7 +108,8 @@ export const EXPORT_BASE_CSS = `
   --mpk-page-fg: #e6edf3;
   --mpk-muted: #9198a1;
   --mpk-border: #3d444d;
-  --mpk-code-bg: #151b23;
+  --mpk-table-border: rgba(255, 255, 255, 0.18);
+  --mpk-code-bg: #2b2b2b;
   --mpk-link: #4493f8;
 }
 
@@ -121,7 +123,8 @@ export const EXPORT_BASE_CSS = `
     --mpk-page-fg: #e6edf3;
     --mpk-muted: #9198a1;
     --mpk-border: #3d444d;
-    --mpk-code-bg: #151b23;
+    --mpk-table-border: rgba(255, 255, 255, 0.18);
+    --mpk-code-bg: #2b2b2b;
     --mpk-link: #4493f8;
   }
 }
@@ -140,6 +143,7 @@ body {
   color: var(--mpk-page-fg);
   font-family: var(--mpk-font-family);
   font-size: var(--mpk-font-size);
+  font-weight: 400;
   line-height: var(--mpk-line-height);
 }
 
@@ -291,7 +295,8 @@ body {
 }
 
 ul.task-list-container { list-style: none; padding-left: 1.5em; }
-.task-list-item-checkbox { vertical-align: middle; margin-right: 0.35em; }
+ol.task-list-container { list-style: decimal; }
+.task-list-item-checkbox { vertical-align: middle; }
 .footnotes { font-size: 0.9em; color: var(--mpk-muted); }
 .footnotes-sep { border: 0; border-top: 1px solid var(--mpk-border); margin: 1.75em 0 1em; }
 .footnote-backref { text-decoration: none; margin-left: 0.25em; }
@@ -309,9 +314,7 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
-  /* Keep the thin scrollbar's layout space reserved so showing it never
-     reflows or squeezes the table. The thumb stays transparent until hover. */
-  scrollbar-width: thin;
+  scrollbar-width: none;
   scrollbar-color: transparent transparent;
   border: 0;
   border-radius: 0;
@@ -319,30 +322,39 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
 }
 
 .mpk-table-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.mpk-table-wide .mpk-table-scroll {
+  scrollbar-width: thin;
+}
+
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-.mpk-table-scroll::-webkit-scrollbar-track {
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.mpk-table-scroll::-webkit-scrollbar-button {
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar-button {
   display: none;
 }
 
-.mpk-table-scroll::-webkit-scrollbar-thumb {
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 4px;
 }
 
-.mpk-table-frame:hover .mpk-table-scroll,
-.mpk-table-frame:focus-within .mpk-table-scroll {
+.mpk-table-wide:hover .mpk-table-scroll,
+.mpk-table-wide:focus-within .mpk-table-scroll {
   scrollbar-color: var(--mpk-border) transparent;
 }
 
-.mpk-table-frame:hover .mpk-table-scroll::-webkit-scrollbar-thumb,
-.mpk-table-frame:focus-within .mpk-table-scroll::-webkit-scrollbar-thumb {
+.mpk-table-wide:hover .mpk-table-scroll::-webkit-scrollbar-thumb,
+.mpk-table-wide:focus-within .mpk-table-scroll::-webkit-scrollbar-thumb {
   background: var(--mpk-border);
 }
 
@@ -370,11 +382,11 @@ ul.task-list-container { list-style: none; padding-left: 1.5em; }
 
 .mpk-table-scroll > table th {
   text-align: left;
-  border-bottom: 1px solid var(--mpk-border);
+  border-bottom: 1px solid var(--mpk-table-border);
 }
 
 .mpk-table-scroll > table > tbody > tr + tr > td {
-  border-top: 1px solid var(--mpk-border);
+  border-top: 1px solid var(--mpk-table-border);
 }
 
 .mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
@@ -445,8 +457,9 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
   --mpk-body-link: #0969da;
   color: var(--mpk-body-fg);
   background: var(--mpk-body-bg);
-  font-family: var(--mpk-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
+  font-family: var(--mpk-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
   font-size: var(--mpk-font-size, 14px);
+  font-weight: 400;
   line-height: var(--mpk-line-height, 1.5);
   word-wrap: break-word;
 }
@@ -508,11 +521,12 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
 .markdown-body table { margin-bottom: 0.7em; }
 
 .markdown-body blockquote {
-  margin-left: 0;
-  margin-right: 0;
-  padding: 0 1em;
-  color: var(--mpk-body-muted);
-  border-left: 0.25em solid var(--mpk-body-border);
+  margin: 0;
+  padding: 0 16px 0 10px;
+  color: inherit;
+  border-left: 5px solid var(--mpk-link);
+  border-radius: 2px;
+  background: var(--mpk-code-bg);
 }
 
 .markdown-body ul, .markdown-body ol { padding-left: 2em; }
@@ -548,21 +562,21 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
 
 .markdown-body table th {
   text-align: left;
-  border-bottom: 1px solid var(--mpk-body-border);
+  border-bottom: 1px solid var(--mpk-table-border);
   font-weight: 600;
 }
 
 .markdown-body table > tbody > tr + tr > td {
-  border-top: 1px solid var(--mpk-body-border);
+  border-top: 1px solid var(--mpk-table-border);
 }
 
 .markdown-body img { max-width: 100%; box-sizing: content-box; }
 
 .markdown-body code, .markdown-body tt {
-  padding: 0.2em 0.4em;
+  padding: 0.15em 0.35em;
   margin: 0;
   font-size: 1em;
-  line-height: 1.357em;
+  line-height: 1.3;
   white-space: break-spaces;
   background: var(--mpk-body-code-bg);
   border-radius: 3px;
@@ -610,8 +624,15 @@ export const OFFLINE_GITHUB_MARKDOWN_CSS = `
 .markdown-body details summary { cursor: pointer; }
 .markdown-body details:not([open]) > *:not(summary) { display: none; }
 
-.markdown-body .task-list-container { list-style: none; padding-left: 1.5em; }
-.markdown-body .task-list-item-checkbox { margin: 0 0.45em 0.15em -1.35em; vertical-align: middle; }
+.markdown-body ul.task-list-container { list-style: none; padding-left: 1.5em; }
+.markdown-body ol.task-list-container { list-style: decimal; }
+.markdown-body .task-list-item-checkbox { vertical-align: middle; }
+.markdown-body ul.task-list-container > .task-list-item .task-list-item-checkbox {
+  margin: 0 0.45em 0.15em -1.35em;
+}
+.markdown-body ol.task-list-container > .task-list-item .task-list-item-checkbox {
+  margin: 0 0.4em 0.15em 0;
+}
 
 .markdown-body .footnotes { font-size: 0.9em; color: var(--mpk-body-muted); }
 .markdown-body .footnotes-sep { border: 0; border-top: 1px solid var(--mpk-body-border-muted); margin: 1.75em 0 1em; }

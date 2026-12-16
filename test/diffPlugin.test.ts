@@ -16,6 +16,7 @@ describe('diff fence plugin', () => {
     expect(html).toContain('<span class="mpk-diff-add">+ new</span>');
     expect(html).toContain('<span class="mpk-diff-hunk">@@ -1 +1 @@</span>');
     expect(html).toContain('<span class="mpk-diff-context"> unchanged</span>');
+    expect(html).not.toContain('</span>\n');
   });
 
   it('escapes HTML in diff lines', () => {

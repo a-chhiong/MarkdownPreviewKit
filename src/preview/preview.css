@@ -3,13 +3,22 @@
   --mpk-page-fg: var(--vscode-editor-foreground, #1f2328);
   --mpk-muted: var(--vscode-descriptionForeground, #59636e);
   --mpk-border: var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+  --mpk-table-border: rgba(128, 128, 128, 0.35);
   --mpk-code-bg: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.1));
   --mpk-link: var(--vscode-textLink-foreground, #0969da);
-  --mpk-font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --mpk-font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", sans-serif);
   --mpk-font-size: 14px;
   --mpk-line-height: 1.5;
   --mpk-content-max-width: 1680px;
   --mpk-page-pad-inline: clamp(0.25rem, 5vw - 2rem, 4rem);
+}
+
+body.vscode-light {
+  --mpk-table-border: rgba(0, 0, 0, 0.18);
+}
+
+body.vscode-dark {
+  --mpk-table-border: rgba(255, 255, 255, 0.18);
 }
 
 .puml-preview {
@@ -133,12 +142,12 @@ input.task-list-item-checkbox {
   appearance: none;
   -webkit-appearance: none;
   box-sizing: border-box;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border: 1px solid #57606a;
   border-radius: 3px;
   background: #ffffff;
-  vertical-align: -3px;
+  vertical-align: -2px;
   cursor: default;
   opacity: 1;
   transition: background-color 80ms ease, border-color 80ms ease;
@@ -152,7 +161,7 @@ input.task-list-item-checkbox:checked {
   border-color: #0969da;
   background-color: #0969da;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-size: 14px 14px;
+  background-size: 13px 13px;
   background-position: center;
   background-repeat: no-repeat;
 }
@@ -243,12 +252,12 @@ body[data-mpk-mode="preview"] pre.mermaid-error::before {
 
 .mpk-diff-add {
   display: block;
-  background: rgba(46, 160, 67, 0.16);
+  background: rgba(46, 160, 67, 0.22);
 }
 
 .mpk-diff-del {
   display: block;
-  background: rgba(248, 81, 73, 0.16);
+  background: rgba(248, 81, 73, 0.22);
 }
 
 .mpk-diff-hunk {
@@ -314,9 +323,7 @@ body[data-mpk-mode="standalone"] .mpk-diagram-card {
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
-  /* Keep the thin scrollbar's layout space reserved so showing it never
-     reflows or squeezes the table. The thumb stays transparent until hover. */
-  scrollbar-width: thin;
+  scrollbar-width: none;
   scrollbar-color: transparent transparent;
   border: 0;
   border-radius: 0;
@@ -324,30 +331,39 @@ body[data-mpk-mode="standalone"] .mpk-diagram-card {
 }
 
 .mpk-table-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.mpk-table-wide .mpk-table-scroll {
+  scrollbar-width: thin;
+}
+
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-.mpk-table-scroll::-webkit-scrollbar-track {
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.mpk-table-scroll::-webkit-scrollbar-button {
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar-button {
   display: none;
 }
 
-.mpk-table-scroll::-webkit-scrollbar-thumb {
+.mpk-table-wide .mpk-table-scroll::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 4px;
 }
 
-.mpk-table-frame:hover .mpk-table-scroll,
-.mpk-table-frame:focus-within .mpk-table-scroll {
+.mpk-table-wide:hover .mpk-table-scroll,
+.mpk-table-wide:focus-within .mpk-table-scroll {
   scrollbar-color: var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35))) transparent;
 }
 
-.mpk-table-frame:hover .mpk-table-scroll::-webkit-scrollbar-thumb,
-.mpk-table-frame:focus-within .mpk-table-scroll::-webkit-scrollbar-thumb {
+.mpk-table-wide:hover .mpk-table-scroll::-webkit-scrollbar-thumb,
+.mpk-table-wide:focus-within .mpk-table-scroll::-webkit-scrollbar-thumb {
   background: var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
 }
 
@@ -375,11 +391,11 @@ body[data-mpk-mode="standalone"] .mpk-diagram-card {
 
 .mpk-table-scroll > table th {
   text-align: left;
-  border-bottom: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  border-bottom: 1px solid var(--mpk-table-border);
 }
 
 .mpk-table-scroll > table > tbody > tr + tr > td {
-  border-top: 1px solid var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  border-top: 1px solid var(--mpk-table-border);
 }
 
 .mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,

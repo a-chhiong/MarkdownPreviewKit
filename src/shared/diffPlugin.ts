@@ -33,9 +33,9 @@ export function applyDiffPlugin(md: MarkdownIt): MarkdownIt {
               : 'mpk-diff-context';
         return `<span class="${kind}">${md.utils.escapeHtml(line)}</span>`;
       })
-      .join('\n');
+      .join('');
 
-    return `<pre class="mpk-diff"><code class="language-diff">${rendered}\n</code></pre>\n`;
+    return `<pre class="mpk-diff"><code class="language-diff">${rendered}</code></pre>\n`;
   };
 
   return md;

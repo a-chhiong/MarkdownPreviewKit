@@ -48,9 +48,10 @@ describe('table wrapper plugin', () => {
 
     for (const css of stylesheets) {
       expect(css).not.toContain('inset 18px');
+      expect(css).toContain('scrollbar-width: none');
       expect(css).toContain('scrollbar-width: thin');
       expect(css).toContain('scrollbar-color: transparent transparent');
-      expect(css).toContain('.mpk-table-frame:hover .mpk-table-scroll');
+      expect(css).toContain('.mpk-table-wide:hover .mpk-table-scroll');
     }
   });
 });

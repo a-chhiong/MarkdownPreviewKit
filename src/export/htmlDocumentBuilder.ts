@@ -419,7 +419,7 @@ function renderDocumentVariables(options: BuildExportHtmlOptions): string {
   const fontFamily =
     typeof options.fontFamily === 'string' && options.fontFamily.trim().length > 0
       ? sanitizeCssValue(options.fontFamily)
-      : '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif';
+      : '-apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif';
   const fontSize =
     typeof options.fontSize === 'number'
       ? `${options.fontSize}px`
