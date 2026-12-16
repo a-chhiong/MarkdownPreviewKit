@@ -87,9 +87,9 @@ describe('engineSmoke (real dist/preview.js + examples/showcase.md)', () => {
     window.eval(previewBundle);
 
     const blocks = [...window.document.querySelectorAll<HTMLElement>('.puml-preview')];
-    expect(blocks.length).toBe(9);
+    expect(blocks.length).toBe(10);
 
-    // Wait for serialized RenderQueue to finish hydrating all 9 blocks
+    // Wait for serialized RenderQueue to finish hydrating all 10 blocks
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
       const mountedCount = blocks.filter((b) => b.shadowRoot?.querySelector('.puml-stage svg')).length;
@@ -111,20 +111,24 @@ describe('engineSmoke (real dist/preview.js + examples/showcase.md)', () => {
     expect(includeSvgText).toContain('Extension Host');
     expect(includeSvgText).not.toContain('Syntax Error');
 
-    const includeSubSvgText = blocks[5]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
+    const sampleSvgText = blocks[5]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
+    expect(sampleSvgText).toContain('AWS Architecture');
+    expect(sampleSvgText).not.toContain('Syntax Error');
+
+    const includeSubSvgText = blocks[6]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
     expect(includeSubSvgText).toContain('Shared footer included');
     expect(includeSubSvgText).not.toContain('Syntax Error');
 
     // Verify Section 7 custom component skinparam palettes applied independently
-    const comp7aHtml = blocks[6]?.shadowRoot?.querySelector('.puml-stage svg')?.outerHTML ?? '';
-    const comp7bHtml = blocks[7]?.shadowRoot?.querySelector('.puml-stage svg')?.outerHTML ?? '';
+    const comp7aHtml = blocks[7]?.shadowRoot?.querySelector('.puml-stage svg')?.outerHTML ?? '';
+    const comp7bHtml = blocks[8]?.shadowRoot?.querySelector('.puml-stage svg')?.outerHTML ?? '';
     expect(comp7aHtml).toContain('#FFF8E7');
     expect(comp7aHtml).toContain('#FFE082');
     expect(comp7bHtml).toContain('#E8F5E9');
     expect(comp7bHtml).toContain('#A5D6A7');
 
-    // Verify intentional syntax error block (#9) rendered PlantUML's syntax error SVG safely
-    const errorSvgText = blocks[8]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
+    // Verify intentional syntax error block (#10) rendered PlantUML's syntax error SVG safely
+    const errorSvgText = blocks[9]?.shadowRoot?.querySelector('.puml-stage svg')?.textContent ?? '';
     expect(errorSvgText).toContain('Syntax Error');
 
     // Verify GitHub Markdown extras & native GFM coexistence in examples/showcase.md

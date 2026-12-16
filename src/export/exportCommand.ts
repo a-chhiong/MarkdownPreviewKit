@@ -321,6 +321,21 @@ async function exportMarkdownHtml(
     return;
   }
 
+  // Ask where to save before starting any expensive rendering. If the user
+  // cancels, no export worker panel is ever created.
+  const defaultUri =
+    doc.uri.scheme === 'file' || doc.uri.scheme === 'vscode-remote'
+      ? getDefaultExportUri(vscodeApi, doc.uri)
+      : undefined;
+  const targetUri = await vscodeApi.window.showSaveDialog({
+    defaultUri,
+    filters: { 'HTML Document': ['html', 'htm'] },
+    saveLabel: mode === 'offline' ? 'Export Offline HTML' : 'Export CDN HTML',
+  });
+  if (!targetUri) {
+    return;
+  }
+
   const config = getMarkdownPreviewKitConfig(vscodeApi, doc.uri);
   const preview = getMarkdownPreviewSettings(vscodeApi, doc.uri);
   const allowedRoot = resolveAllowedRoot(vscodeApi, doc.uri);
@@ -466,20 +481,6 @@ async function exportMarkdownHtml(
     theme: exportTheme,
     mpeCompat: config.compat.mpeDom,
   });
-
-  const defaultUri =
-    doc.uri.scheme === 'file' || doc.uri.scheme === 'vscode-remote'
-      ? getDefaultExportUri(vscodeApi, doc.uri)
-      : undefined;
-
-  const targetUri = await vscodeApi.window.showSaveDialog({
-    defaultUri,
-    filters: { 'HTML Document': ['html', 'htm'] },
-    saveLabel: mode === 'offline' ? 'Export Offline HTML' : 'Export CDN HTML',
-  });
-  if (!targetUri) {
-    return;
-  }
 
   try {
     await vscodeApi.workspace.fs.writeFile(targetUri, Buffer.from(html, 'utf8'));

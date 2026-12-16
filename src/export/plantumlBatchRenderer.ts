@@ -103,8 +103,49 @@ export function buildExportWorkerHtml(options: ExportWorkerHtmlOptions): string 
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="${escapeAttribute(csp)}">
   <title>${escapeHtml(options.title)}</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      background: var(--vscode-editor-background, #ffffff);
+      color: var(--vscode-editor-foreground, #1f2328);
+    }
+    .mpk-export-worker-status {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 28rem;
+      padding: 2rem;
+      text-align: center;
+    }
+    .mpk-export-worker-spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(127, 127, 127, 0.25);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: mpk-spin 0.9s linear infinite;
+    }
+    .mpk-export-worker-title { font-size: 14px; font-weight: 600; }
+    .mpk-export-worker-detail { font-size: 12px; line-height: 1.5; opacity: 0.75; }
+    @keyframes mpk-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .mpk-export-worker-spinner { animation: none; }
+    }
+  </style>
 </head>
-<body data-mpk-mode="export">${mermaidScript}
+<body data-mpk-mode="export">
+  <div class="mpk-export-worker-status" role="status" aria-live="polite">
+    <div class="mpk-export-worker-spinner" aria-hidden="true"></div>
+    <div class="mpk-export-worker-title">MPK: Preparing HTML export…</div>
+    <div class="mpk-export-worker-detail">Rendering diagrams and preparing your file. This tab closes automatically.</div>
+  </div>${mermaidScript}
   <script nonce="${escapeHtml(options.nonce)}" src="${escapeHtml(options.previewJsUri)}"></script>
 </body>
 </html>`;
@@ -295,7 +336,7 @@ export class PlantUmlBatchRenderer {
 
     const panel = this.vscodeApi.window.createWebviewPanel(
       EXPORT_WORKER_VIEW_TYPE,
-      'Exporting Markdown HTML',
+      'MPK: Preparing HTML Export…',
       { viewColumn: this.vscodeApi.ViewColumn.Beside, preserveFocus: true },
       {
         enableScripts: true,
@@ -399,7 +440,7 @@ export class PlantUmlBatchRenderer {
         // message can never be missed.
         try {
           panel.webview.html = buildExportWorkerHtml({
-            title: 'Markdown Preview Kit Export Worker',
+            title: 'MPK: Preparing HTML Export…',
             cspSource: panel.webview.cspSource,
             previewJsUri: panel.webview.asWebviewUri(previewJsUri).toString(),
             mermaidJsUri: request.includeMermaid

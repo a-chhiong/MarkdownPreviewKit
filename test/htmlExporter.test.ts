@@ -419,5 +419,7 @@ describe('htmlExporter', () => {
     expect(html).not.toContain('unsafe-eval');
     expect(html).not.toContain('wasm-unsafe-eval');
     expect(html).toContain('&lt;Worker&gt;');
+    expect(html).toContain('MPK: Preparing HTML export');
+    expect(html).toContain('This tab closes automatically');
   });
 });

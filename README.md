@@ -144,6 +144,7 @@ Markdown documents can be exported to a standalone `.html` file in two modes. Us
 - Mermaid follows the export theme (`default` for light, `dark` for dark). The built-in preview remains VS Code/Mermaid-extension-owned for theme colors; MPK applies CSS to constrain preview scale and match the exported Mermaid error card.
 - Images are embedded so the exported file never depends on sibling files: local paths are read from disk, and `http(s)` images are downloaded once at export time. Images over 10 MiB each, over the 25 MiB total budget, outside the workspace, or from private/loopback hosts are skipped with a warning. Remote fetching is best-effort and does not affect the exported file's offline behavior.
 - Local `!include*` resolution follows the same workspace-containment rules as the live preview. Untitled or virtual documents export without local includes.
+- Export asks for the destination first. If diagrams or raw HTML need rendering, a temporary branded **MPK: Preparing HTML Export…** tab shows progress and closes automatically; documents without diagrams/raw HTML export without opening it.
 - The toolbar buttons always export the tab they appear on. When invoked from the Command Palette with a non-Markdown tab focused, the command asks you to open a Markdown file instead of guessing at a background document.
 
 ---
