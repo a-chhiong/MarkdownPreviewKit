@@ -1,5 +1,10 @@
 import type * as vscode from 'vscode';
+import {
+  normalizeMermaidPreviewSettings,
+  type MermaidPreviewSettings,
+} from './shared/mermaidTheme';
 
+export type { MermaidPreviewSettings, MermaidTheme } from './shared/mermaidTheme';
 export type ExportRawHtmlMode = 'sanitize' | 'escape';
 export type ExportTheme = 'light' | 'dark' | 'auto';
 export type PlantUmlFitMode = 'fit' | 'actual' | 'stretch';
@@ -14,7 +19,6 @@ export interface PreviewWebviewConfig {
 
 export interface PlantUmlSettings extends PreviewWebviewConfig {
   enabled: boolean;
-  fenceLanguages: string[];
   enableLocalIncludes: boolean;
   includeMaxDepth: number;
   fitMode: PlantUmlFitMode;
@@ -34,16 +38,10 @@ export interface ExportSettings {
   theme: ExportTheme;
 }
 
-export interface CompatibilitySettings {
-  /** Adds MPE-compatible classes to the built-in preview content container. */
-  mpeDom: boolean;
-}
-
 export interface MarkdownPreviewKitConfig {
   plantuml: PlantUmlSettings;
   github: GithubMarkdownSettings;
   export: ExportSettings;
-  compat: CompatibilitySettings;
 }
 
 export interface MarkdownPreviewSettings {
@@ -74,7 +72,6 @@ export const DEFAULT_MARKDOWN_PREVIEW_SETTINGS: MarkdownPreviewSettings = {
 export const DEFAULT_CONFIG: MarkdownPreviewKitConfig = {
   plantuml: {
     enabled: true,
-    fenceLanguages: ['plantuml', 'puml'],
     maxSvgSize: 8192,
     defaultTheme: '',
     autoDarkMode: true,
@@ -93,9 +90,6 @@ export const DEFAULT_CONFIG: MarkdownPreviewKitConfig = {
     rawHtml: 'sanitize',
     maxWidth: '',
     theme: 'light',
-  },
-  compat: {
-    mpeDom: true,
   },
 };
 
@@ -133,18 +127,10 @@ export function normalizeMarkdownPreviewKitConfig(raw: {
   plantuml?: Partial<Record<string, unknown>>;
   github?: Partial<Record<string, unknown>>;
   export?: Partial<Record<string, unknown>>;
-  compat?: Partial<Record<string, unknown>>;
 }): MarkdownPreviewKitConfig {
   const p = raw.plantuml ?? {};
   const g = raw.github ?? {};
   const e = raw.export ?? {};
-  const c = raw.compat ?? {};
-
-  const rawLangs = Array.isArray(p.fenceLanguages) ? p.fenceLanguages : [];
-  const fenceLanguages = rawLangs
-    .filter((item): item is string => typeof item === 'string')
-    .map((item) => item.trim().toLowerCase())
-    .filter((item) => item.length > 0);
 
   const rawMaxSvg = p.maxSvgSize;
   const maxSvgSize =
@@ -167,10 +153,6 @@ export function normalizeMarkdownPreviewKitConfig(raw: {
   return {
     plantuml: {
       enabled: readBool(p.enabled, DEFAULT_CONFIG.plantuml.enabled),
-      fenceLanguages:
-        fenceLanguages.length > 0
-          ? [...new Set(fenceLanguages)]
-          : DEFAULT_CONFIG.plantuml.fenceLanguages,
       maxSvgSize,
       defaultTheme,
       autoDarkMode: readBool(p.autoDarkMode, DEFAULT_CONFIG.plantuml.autoDarkMode),
@@ -205,9 +187,6 @@ export function normalizeMarkdownPreviewKitConfig(raw: {
         DEFAULT_CONFIG.export.theme,
       ),
     },
-    compat: {
-      mpeDom: readBool(c.mpeDom, DEFAULT_CONFIG.compat.mpeDom),
-    },
   };
 }
 
@@ -222,7 +201,6 @@ export function getMarkdownPreviewKitConfig(
   return normalizeMarkdownPreviewKitConfig({
     plantuml: {
       enabled: cfg.get('plantuml.enabled'),
-      fenceLanguages: cfg.get('plantuml.fenceLanguages'),
       maxSvgSize: cfg.get('plantuml.maxSvgSize'),
       defaultTheme: cfg.get('plantuml.defaultTheme'),
       autoDarkMode: cfg.get('plantuml.autoDarkMode'),
@@ -242,9 +220,23 @@ export function getMarkdownPreviewKitConfig(
       maxWidth: cfg.get('export.maxWidth'),
       theme: cfg.get('export.theme'),
     },
-    compat: {
-      mpeDom: cfg.get('compat.mpeDom'),
-    },
+  });
+}
+
+/**
+ * Reads VS Code's built-in Mermaid preview theme settings
+ * (`markdown-mermaid.lightModeTheme` / `markdown-mermaid.darkModeTheme`).
+ * The built-in preview owns Mermaid rendering; HTML export reads the same
+ * settings so exported diagrams mirror the preview theme.
+ */
+export function getMermaidPreviewSettings(
+  vscodeApi: typeof vscode,
+  scope?: vscode.ConfigurationScope,
+): MermaidPreviewSettings {
+  const cfg = vscodeApi.workspace.getConfiguration('markdown-mermaid', scope);
+  return normalizeMermaidPreviewSettings({
+    lightModeTheme: cfg.get('lightModeTheme'),
+    darkModeTheme: cfg.get('darkModeTheme'),
   });
 }
 

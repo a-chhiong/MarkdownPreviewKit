@@ -55,6 +55,7 @@ interface PostedMessage {
   type?: string;
   requestId?: string;
   results?: Array<{ svg?: string; error?: string }>;
+  mermaid?: Array<{ svg?: string; error?: string }>;
   html?: string;
   styles?: string[];
 }
@@ -212,6 +213,112 @@ describe('preview export worker (real dist/preview.js)', () => {
     expect(allResult?.html).not.toContain('<script');
     expect(allResult?.styles).toHaveLength(1);
     expect(allResult?.styles?.[0]).toContain('.markdown-preview .puml svg');
+
+    dom.window.close();
+  }, 40_000);
+
+  it('passes the configured Mermaid preview theme to mermaid.initialize', async () => {
+    const previewBundlePath = path.join(REPO_ROOT, 'dist', 'preview.js');
+    const previewBundle = fs.readFileSync(previewBundlePath, 'utf8');
+
+    const dom = new JSDOM(
+      '<!doctype html><html data-mpk-mode="export"><body class="vscode-light"></body></html>',
+      { url: 'http://localhost/', runScripts: 'outside-only' },
+    );
+    const { window } = dom;
+    installTextMeasurementPolyfills(window);
+
+    const posted: PostedMessage[] = [];
+    (window as unknown as { acquireVsCodeApi: () => unknown }).acquireVsCodeApi = () => ({
+      postMessage: (message: PostedMessage) => {
+        posted.push(message);
+      },
+    });
+
+    let messageListener: ((event: MessageEvent) => void) | undefined;
+    const origAddEventListener = window.addEventListener.bind(window);
+    (window as unknown as { addEventListener: typeof window.addEventListener }).addEventListener = ((
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) => {
+      if (type === 'message' && typeof listener === 'function') {
+        messageListener = listener as (event: MessageEvent) => void;
+      }
+      return origAddEventListener(type, listener, options);
+    }) as typeof window.addEventListener;
+
+    const initialized: Array<Record<string, unknown>> = [];
+    (window as unknown as { __mpkMermaid?: unknown }).__mpkMermaid = {
+      initialize: (config: Record<string, unknown>) => {
+        initialized.push(config);
+      },
+      render: async () => ({
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+      }),
+    };
+
+    window.eval(previewBundle);
+
+    const readyDeadline = Date.now() + 5_000;
+    while (Date.now() < readyDeadline && !posted.some((m) => m.type === 'exportWorkerReady')) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(posted.some((m) => m.type === 'exportWorkerReady')).toBe(true);
+    expect(messageListener).toBeDefined();
+
+    messageListener!({
+      isTrusted: true,
+      data: {
+        type: 'renderMermaidBatch',
+        requestId: 'mermaid-theme-1',
+        themeMode: 'light',
+        mermaidTheme: 'forest',
+        blocks: [{ sourceBase64: encodeBase64('graph TD; A-->B;') }],
+      },
+    } as MessageEvent);
+
+    const firstDeadline = Date.now() + 10_000;
+    let firstResult: PostedMessage | undefined;
+    while (Date.now() < firstDeadline) {
+      firstResult = posted.find(
+        (m) => m.type === 'renderMermaidBatchResult' && m.requestId === 'mermaid-theme-1',
+      );
+      if (firstResult) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(firstResult?.results?.[0]?.svg).toContain('<svg');
+    expect(initialized[0]?.theme).toBe('forest');
+
+    // The export worker webview is in light mode here, so a dark `vscode`
+    // theme request cannot borrow its CSS variables and falls back to `dark`.
+    messageListener!({
+      isTrusted: true,
+      data: {
+        type: 'renderAll',
+        requestId: 'mermaid-theme-2',
+        themeMode: 'dark',
+        mermaidTheme: 'vscode',
+        blocks: [],
+        mermaidBlocks: [{ sourceBase64: encodeBase64('graph TD; C-->D;') }],
+      },
+    } as MessageEvent);
+
+    const secondDeadline = Date.now() + 10_000;
+    let secondResult: PostedMessage | undefined;
+    while (Date.now() < secondDeadline) {
+      secondResult = posted.find(
+        (m) => m.type === 'renderAllResult' && m.requestId === 'mermaid-theme-2',
+      );
+      if (secondResult) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(secondResult?.mermaid?.[0]?.svg).toContain('<svg');
+    expect(initialized[1]?.theme).toBe('dark');
 
     dom.window.close();
   }, 40_000);

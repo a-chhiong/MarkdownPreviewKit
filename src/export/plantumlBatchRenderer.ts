@@ -5,6 +5,7 @@ import {
   encodeUtf8Base64,
   type PlantUmlBlockPayload,
 } from '../plantuml/markdownPlugin';
+import type { MermaidTheme } from '../shared/mermaidTheme';
 import type { RenderedPlantUmlBlock } from './htmlDocumentBuilder';
 
 export const EXPORT_WORKER_VIEW_TYPE = 'markdownPreviewKit.exportWorker';
@@ -32,6 +33,8 @@ export interface PlantUmlBatchRenderOptions {
   readonly timeoutMs?: number;
   readonly cancellationToken?: vscode.CancellationToken;
   readonly themeMode?: 'light' | 'dark';
+  /** Mermaid theme from the preview's `markdown-mermaid.*` settings. */
+  readonly mermaidTheme?: MermaidTheme;
 }
 
 export interface CombinedRenderOptions extends PlantUmlBatchRenderOptions {
@@ -402,6 +405,9 @@ export class PlantUmlBatchRenderer {
                     type: request.type,
                     requestId,
                     themeMode: options.themeMode ?? 'light',
+                    ...(options.mermaidTheme
+                      ? { mermaidTheme: options.mermaidTheme }
+                      : {}),
                   }),
                 ).catch((err: unknown) => {
                   finish(err instanceof Error ? err : new Error(String(err)));

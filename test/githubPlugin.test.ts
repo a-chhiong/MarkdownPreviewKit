@@ -159,7 +159,6 @@ describe('github/markdownPlugin', () => {
     const cfg = normalizeMarkdownPreviewKitConfig({
       plantuml: {
         enabled: false,
-        fenceLanguages: [' UML ', 'puml', 'uml', ''],
         maxSvgSize: 4096,
         defaultTheme: ' cerulean ',
         includeMaxDepth: 99,
@@ -174,7 +173,6 @@ describe('github/markdownPlugin', () => {
 
     expect(cfg.plantuml).toEqual({
       enabled: false,
-      fenceLanguages: ['uml', 'puml'],
       maxSvgSize: 4096,
       defaultTheme: 'cerulean',
       autoDarkMode: true,
@@ -194,6 +192,5 @@ describe('github/markdownPlugin', () => {
       maxWidth: '',
       theme: 'light',
     });
-    expect(cfg.compat).toEqual({ mpeDom: true });
   });
 });

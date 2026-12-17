@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG, normalizeMarkdownPreviewKitConfig } from '../src/config';
+import { DEFAULT_CONFIG } from '../src/config';
 import { applyPlantUmlPlugin } from '../src/plantuml/markdownPlugin';
 
 function decodeBase64(b64: string): string {
@@ -65,20 +65,18 @@ describe('markdownPlugin', () => {
     );
   });
 
-  it('respects custom fenceLanguages config', () => {
+  it('renders only plantuml and puml fences as PlantUML diagrams', () => {
     const md = new MarkdownIt();
     applyPlantUmlPlugin(md, {
-      getSettings: () =>
-        normalizeMarkdownPreviewKitConfig({
-          plantuml: { fenceLanguages: ['uml-diagram'] },
-        }).plantuml,
+      getSettings: () => DEFAULT_CONFIG.plantuml,
     });
 
     const html = md.render('```uml-diagram\nA -> B\n```\n\n```plantuml\nC -> D\n```');
     expect(
       (html.match(/class="puml-preview plantuml puml code-line"/g) ?? []).length,
     ).toBe(1);
-    expect(html).toContain('<code class="language-plantuml">');
+    expect(html).toContain('<code class="language-uml-diagram">');
+    expect(html).not.toContain('<code class="language-plantuml">');
   });
 
   it('resolves local includes for file:// documents and aggregates watched paths across blocks', () => {

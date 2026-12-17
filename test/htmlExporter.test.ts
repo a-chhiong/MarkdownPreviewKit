@@ -358,28 +358,6 @@ describe('htmlExporter', () => {
     );
   });
 
-  it('can omit MPE compatibility aliases for exported HTML', () => {
-    const plan = renderMarkdownForExport({
-      mode: 'offline',
-      markdown: '```plantuml\nAlice -> Bob\n```',
-      document: { scheme: 'untitled', fsPath: '', uriString: 'untitled:Untitled-1' },
-      plantuml: DEFAULT_CONFIG.plantuml,
-      github: DEFAULT_CONFIG.github,
-    });
-    const bodyHtml = replacePlantUmlPlaceholders(plan.html, [{ svg: SAFE_SVG }], 'fit', false);
-    const html = buildExportHtml({
-      mode: 'offline',
-      title: 'No aliases',
-      bodyHtml,
-      previewCss: '',
-      mpeCompat: false,
-    });
-
-    expect(html).toContain('<article class="markdown-body">');
-    expect(html).toContain('<figure class="mpk-plantuml"');
-    expect(html).not.toContain('markdown-preview crossnote');
-  });
-
   it('renders export heading anchors, table wrappers, and raw HTML', () => {
     const plan = renderMarkdownForExport({
       mode: 'offline',

@@ -5,12 +5,14 @@ import type * as vscode from 'vscode';
 import {
   getMarkdownPreviewKitConfig,
   getMarkdownPreviewSettings,
+  getMermaidPreviewSettings,
   type ExportRawHtmlMode,
   type ExportTheme,
   type MarkdownPreviewSettings,
 } from '../config';
 import { expandMermaidIncludes, type MermaidIncludeResult } from '../mermaid/includeResolver';
 import { isPathInsideRoot } from '../plantuml/includeResolver';
+import { resolveMermaidThemeForMode } from '../shared/mermaidTheme';
 import { sanitizeCssText } from '../shared/cssSafety';
 import {
   buildExportHtml,
@@ -382,6 +384,10 @@ async function exportMarkdownHtml(
 
   const userStyles = collectUserStyles(doc, allowedRoot, preview);
   const exportTheme = resolveExportTheme(vscodeApi, config.export.theme);
+  const mermaidTheme = resolveMermaidThemeForMode(
+    getMermaidPreviewSettings(vscodeApi, doc.uri),
+    exportTheme,
+  );
 
   const renderPlan = (rawHtml: ExportRawHtmlMode): ExportMarkdownPlan =>
     renderMarkdownForExport({
@@ -421,6 +427,7 @@ async function exportMarkdownHtml(
           batchRenderer.renderAll(plan.blocks, plan.mermaidBlocks, {
             cancellationToken: token,
             themeMode: exportTheme,
+            mermaidTheme,
             ...(sanitizeRequested ? { html: plan.html } : {}),
           }),
       );
@@ -456,15 +463,9 @@ async function exportMarkdownHtml(
   const mermaidRendered = combined?.mermaid ?? [];
   const bodySource = combined?.html ?? plan.html;
   const bodyHtml = replaceMermaidPlaceholders(
-    replacePlantUmlPlaceholders(
-      bodySource,
-      rendered,
-      config.plantuml.fitMode,
-      config.compat.mpeDom,
-    ),
+    replacePlantUmlPlaceholders(bodySource, rendered, config.plantuml.fitMode),
     mermaidRendered,
     config.plantuml.fitMode,
-    config.compat.mpeDom,
   );
   const html = buildExportHtml({
     mode,
@@ -479,7 +480,6 @@ async function exportMarkdownHtml(
     fontSize: preview.fontSize,
     lineHeight: preview.lineHeight,
     theme: exportTheme,
-    mpeCompat: config.compat.mpeDom,
   });
 
   try {

@@ -50,6 +50,7 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | **Offline Export** | Writes a self-contained `.html` file with inline CSS, sanitized inline PlantUML and Mermaid `<svg>` diagrams, and embedded local/remote images. Zero external scripts, stylesheets, or network requests. |
 | **CDN-Hosted Export** | Writes a lightweight `.html` file that references pinned, SRI-verified CDN assets for GitHub Markdown CSS, syntax highlighting, and KaTeX—while PlantUML, Mermaid, and images remain inline and offline-rendered. |
 | **GitHub Markdown Fidelity** | Alerts, task lists, footnotes, emoji shortcodes, tables, and code blocks are included in the exported document. |
+| **Mermaid Theme Parity** | Exported Mermaid diagrams use the same `markdown-mermaid.lightModeTheme` / `markdown-mermaid.darkModeTheme` themes chosen in VS Code's built-in preview. |
 
 ---
 
@@ -88,10 +89,11 @@ All PlantUML and GitHub Markdown features can be toggled individually via `markd
 
 ### PlantUML Settings
 
+PlantUML fences are recognized from `plantuml` and `puml` code blocks (case-insensitive).
+
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | `markdownPreviewKit.plantuml.enabled` | `boolean` | `true` | Enable offline rendering for PlantUML fenced code blocks. |
-| `markdownPreviewKit.plantuml.fenceLanguages` | `string[]` | `["plantuml", "puml"]` | Fenced code block language identifiers rendered as PlantUML diagrams. |
 | `markdownPreviewKit.plantuml.maxSvgSize` | `number` | `8192` | Maximum allowed SVG width/height in pixels before failing safely (`0` disables the limit). |
 | `markdownPreviewKit.plantuml.maxHeight` | `string` | `""` | CSS `max-height` for inline diagrams in the Markdown preview (for example `400px` or `50vh`). Empty means unlimited. |
 | `markdownPreviewKit.plantuml.fitMode` | `string` | `"actual"` | How diagrams fill their block: `actual` keeps the intrinsic SVG size (default), `fit` scales to the available width, and `stretch` always fills the width. |
@@ -109,6 +111,17 @@ All PlantUML and GitHub Markdown features can be toggled individually via `markd
 | `markdownPreviewKit.github.footnotes` | `boolean` | `true` | Render Markdown footnotes (`[^1]` and `[^1]: ...`). |
 | `markdownPreviewKit.github.emoji` | `boolean` | `true` | Render `:shortcode:` GitHub emojis without converting ASCII emoticons like `:)`. |
 
+### Mermaid Theme Settings
+
+VS Code's built-in Markdown preview renders Mermaid diagrams itself. Markdown Preview Kit leaves the native Mermaid theme settings in control of the preview, and HTML export reads the same settings so exported Mermaid diagrams match the preview theme for the selected export color mode:
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `markdown-mermaid.lightModeTheme` | `string` | `"vscode"` | Mermaid theme used in the preview with a light VS Code color theme and for `light` HTML exports. Values: `vscode`, `base`, `forest`, `dark`, `default`, `neutral`. |
+| `markdown-mermaid.darkModeTheme` | `string` | `"vscode"` | Mermaid theme used in the preview with a dark VS Code color theme and for `dark` HTML exports. Values: `vscode`, `base`, `forest`, `dark`, `default`, `neutral`. |
+
+`vscode` derives a Mermaid `base` theme from the active VS Code color theme. During export it is reproduced from the active VS Code theme when the export color mode matches the active VS Code color mode; otherwise export falls back to Mermaid's `default` (light) or `dark` (dark) theme.
+
 ### Export Settings
 
 | Setting | Type | Default | Description |
@@ -116,7 +129,6 @@ All PlantUML and GitHub Markdown features can be toggled individually via `markd
 | `markdownPreviewKit.export.rawHtml` | `string` | `"sanitize"` | `sanitize` keeps safe author HTML/CSS (wrappers, anchors, tables, `<style>` blocks) and removes scripts, event handlers, iframes, and unsafe CSS. `escape` shows raw HTML as text. |
 | `markdownPreviewKit.export.maxWidth` | `string` | `""` | Maximum exported content width (`1680px`, `80rem`, `none`, …). Empty uses the fluid 1680px default. |
 | `markdownPreviewKit.export.theme` | `string` | `"light"` | Export color theme: `light`, `dark`, or `auto` (current VS Code theme at export time). Diagram colors are baked into the exported SVG. |
-| `markdownPreviewKit.compat.mpeDom` | `boolean` | `true` | Add Markdown Preview Enhanced-compatible classes (`body[for="html-export"]`, `.markdown-preview`, `.crossnote`, `.puml`) to exported HTML. The built-in preview always uses the aliases. |
 
 Exports also honor VS Code's standard `markdown.preview.breaks`, `markdown.preview.linkify`, `markdown.preview.typographer`, `markdown.preview.frontMatter`, `markdown.preview.fontFamily`, `markdown.preview.fontSize`, and `markdown.preview.lineHeight` settings. MPK contributes `markdown.preview.breaks: true` by default, so soft line breaks inside paragraphs/blockquotes render as separate lines like MPE; set it to `false` for CommonMark's space-joining behavior. Local `markdown.styles` files are read, sanitized, and inlined; remote stylesheet URLs are currently skipped.
 
@@ -135,13 +147,13 @@ Markdown documents can be exported to a standalone `.html` file in two modes. Us
 **Notes:**
 - PlantUML diagrams are rendered with the same offline TeaVM + pure-JS Graphviz engine as the preview, then sanitized with the same allowlist rules before being embedded. Export theme defaults to light; `markdownPreviewKit.export.theme` can select dark or auto.
 - Author HTML is sanitized by default: wrappers, anchors, tables, task-list checkboxes, safe `<style>` blocks, and safe inline CSS are preserved; scripts, event handlers, iframes, `javascript:` URLs, and unsafe CSS are removed. Set `markdownPreviewKit.export.rawHtml` to `escape` for the previous behavior.
-- Exported documents use the MPE-compatible contract (`body[for="html-export"]`, `.markdown-preview`, `.crossnote`, `.puml`) so author CSS written for Markdown Preview Enhanced applies. Heading IDs match VS Code's preview slugifier, and in-document anchors work.
+- Exported documents always use the MPE-compatible contract (`body[for="html-export"]`, `.markdown-preview`, `.crossnote`, `.puml`, `.mermaid`) so author CSS written for Markdown Preview Enhanced applies. Heading IDs match VS Code's preview slugifier, and in-document anchors work.
 - Markdown tables are wrapped in a local-scroll frame: narrow tables fill the column, wide tables scroll horizontally without making the page scroll, and only wide tables reserve/show the thin horizontal scrollbar on hover/focus.
 - Diff fenced code blocks keep line-level add/remove coloring in exported HTML.
 - Local `markdown.styles` files and author `<style>` blocks are sanitized and hoisted into `<head>`; they win the cascade over the built-in document styles. Remote stylesheet URLs are currently skipped.
 - Mermaid diagrams are rendered to sanitized inline `<svg>` at export time in both modes, using a bundled Mermaid engine in the export worker. `$...$` / `$$...$$` math renders through the pinned CDN scripts in CDN mode and stays as text in offline mode.
 - Mermaid fences support local `!include ./diagram.mmd` (relative to the Markdown file, workspace-contained, nested, with cycle detection). This is a Markdown Preview Kit extension, not standard Mermaid: the preview and exporter expand it, but other Markdown renderers will not.
-- Mermaid follows the export theme (`default` for light, `dark` for dark). The built-in preview remains VS Code/Mermaid-extension-owned for theme colors; MPK applies CSS to constrain preview scale and match the exported Mermaid error card.
+- Mermaid uses the `markdown-mermaid.lightModeTheme` / `markdown-mermaid.darkModeTheme` settings that also drive the built-in preview: `light` exports use the light-mode theme, `dark` exports use the dark-mode theme, and `auto` uses the theme for the current VS Code mode. The built-in preview remains VS Code/Mermaid-owned for rendering; MPK applies CSS to constrain preview scale and match the exported Mermaid error card.
 - Images are embedded so the exported file never depends on sibling files: local paths are read from disk, and `http(s)` images are downloaded once at export time. Images over 10 MiB each, over the 25 MiB total budget, outside the workspace, or from private/loopback hosts are skipped with a warning. Remote fetching is best-effort and does not affect the exported file's offline behavior.
 - Local `!include*` resolution follows the same workspace-containment rules as the live preview. Untitled or virtual documents export without local includes.
 - Export asks for the destination first. If diagrams or raw HTML need rendering, a temporary branded **MPK: Preparing HTML Export…** tab shows progress and closes automatically; documents without diagrams/raw HTML export without opening it.

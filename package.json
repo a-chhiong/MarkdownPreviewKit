@@ -41,9 +41,7 @@
   "main": "./dist/extension.js",
   "contributes": {
     "configurationDefaults": {
-      "markdown.preview.breaks": true,
-      "markdown-mermaid.lightModeTheme": "default",
-      "markdown-mermaid.darkModeTheme": "default"
+      "markdown.preview.breaks": true
     },
     "languages": [
       {
@@ -290,17 +288,6 @@
           "default": true,
           "description": "Enable offline PlantUML diagram rendering in Markdown preview."
         },
-        "markdownPreviewKit.plantuml.fenceLanguages": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "plantuml",
-            "puml"
-          ],
-          "description": "Fenced code block language identifiers rendered as PlantUML diagrams."
-        },
         "markdownPreviewKit.plantuml.maxSvgSize": {
           "type": "number",
           "minimum": 0,
@@ -387,11 +374,6 @@
           ],
           "default": "light",
           "description": "Color theme for exported HTML. 'auto' follows the current VS Code theme at export time; diagram colors are baked into the exported SVG."
-        },
-        "markdownPreviewKit.compat.mpeDom": {
-          "type": "boolean",
-          "default": true,
-          "description": "Add Markdown Preview Enhanced compatible classes (.markdown-preview, .crossnote, .puml) to exported HTML so author CSS written for MPE applies. The built-in preview always uses these classes."
         }
       }
     }

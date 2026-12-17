@@ -10,6 +10,8 @@ import {
   type PlantUmlRenderToStringFn,
   type RenderOutcome,
 } from './renderQueue';
+import { isMermaidTheme, type MermaidTheme } from '../shared/mermaidTheme';
+import { resolveMermaidThemeForExport } from './mermaidTheme';
 import { parseAndSanitizeSvg } from './svgSanitizer';
 import { resolveEffectiveRenderPlan, type ThemeMode } from './themeObserver';
 
@@ -74,6 +76,13 @@ function getMermaidModule(): MermaidModule | undefined {
 function getXmlSerializer(doc: Document): XMLSerializer {
   const SerializerCtor = doc.defaultView?.XMLSerializer ?? XMLSerializer;
   return new SerializerCtor();
+}
+
+function parseMermaidTheme(value: unknown, themeMode: ThemeMode): MermaidTheme {
+  if (isMermaidTheme(value)) {
+    return value;
+  }
+  return themeMode === 'dark' ? 'dark' : 'default';
 }
 
 /**
@@ -200,6 +209,7 @@ export function initExportWorker(
     blocks: readonly MermaidBlockMessage[],
     requestId: string,
     themeMode: ThemeMode,
+    mermaidTheme: MermaidTheme,
   ): Promise<ExportBlockResult[]> {
     if (blocks.length === 0) {
       return [];
@@ -211,11 +221,17 @@ export function initExportWorker(
     }
 
     try {
+      const resolvedTheme = resolveMermaidThemeForExport(
+        mermaidTheme,
+        themeMode,
+        rootDoc,
+      );
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
-        // Keep export deterministic; follow the requested light/dark mode.
-        theme: themeMode === 'dark' ? 'dark' : 'default',
+        // Mirror the Mermaid theme chosen for the Markdown preview.
+        theme: resolvedTheme.theme,
+        themeVariables: resolvedTheme.themeVariables,
         htmlLabels: false,
         flowchart: { htmlLabels: false, useMaxWidth: true },
         // The hidden export panel is narrow; give gantt charts a readable,
@@ -268,6 +284,7 @@ export function initExportWorker(
     mermaidBlocks: readonly MermaidBlockMessage[],
     html: string | undefined,
     themeMode: ThemeMode,
+    mermaidTheme: MermaidTheme,
   ): Promise<void> {
     let sanitizedHtml: string | undefined;
     let styles: string[] | undefined;
@@ -290,6 +307,7 @@ export function initExportWorker(
       mermaidBlocks,
       requestId,
       themeMode,
+      mermaidTheme,
     );
 
     postMessage({
@@ -363,7 +381,8 @@ export function initExportWorker(
         return;
       }
       const themeMode: ThemeMode = event.data.themeMode === 'dark' ? 'dark' : 'light';
-      void renderMermaidBlocks(blocks, requestId, themeMode).then((results) => {
+      const mermaidTheme = parseMermaidTheme(event.data.mermaidTheme, themeMode);
+      void renderMermaidBlocks(blocks, requestId, themeMode, mermaidTheme).then((results) => {
         postMessage({ type: 'renderMermaidBatchResult', requestId, results });
       });
       return;
@@ -400,7 +419,8 @@ export function initExportWorker(
       }
       const html = typeof event.data.html === 'string' ? event.data.html : undefined;
       const themeMode: ThemeMode = event.data.themeMode === 'dark' ? 'dark' : 'light';
-      void renderAll(requestId, blocks, mermaidBlocks, html, themeMode);
+      const mermaidTheme = parseMermaidTheme(event.data.mermaidTheme, themeMode);
+      void renderAll(requestId, blocks, mermaidBlocks, html, themeMode, mermaidTheme);
     }
   });
 

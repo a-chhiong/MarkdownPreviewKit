@@ -86,8 +86,6 @@ export interface BuildExportHtmlOptions {
   readonly fontSize?: number | string;
   readonly lineHeight?: number | string;
   readonly theme?: ExportTheme;
-  /** Add MPE-compatible `.markdown-preview`/`.puml` aliases. Default true. */
-  readonly mpeCompat?: boolean;
 }
 
 const PLACEHOLDER_RE =
@@ -298,9 +296,7 @@ export function replacePlantUmlPlaceholders(
   html: string,
   rendered: readonly RenderedPlantUmlBlock[],
   fitMode: PlantUmlFitMode = 'actual',
-  mpeCompat = true,
 ): string {
-  const classes = mpeCompat ? 'mpk-plantuml plantuml puml' : 'mpk-plantuml';
   return html.replace(PLACEHOLDER_RE, (_match, rawIndex: string) => {
     const index = Number.parseInt(rawIndex, 10);
     const result = Number.isInteger(index) ? rendered[index] : undefined;
@@ -313,7 +309,7 @@ export function replacePlantUmlPlaceholders(
     if (!result.svg || !SVG_ROOT_RE.test(result.svg)) {
       return renderPlantUmlError('PlantUML renderer returned invalid SVG markup.');
     }
-    return `<figure class="${classes}" data-fit="${fitMode}" aria-label="PlantUML diagram">${result.svg}</figure>\n`;
+    return `<figure class="mpk-plantuml plantuml puml" data-fit="${fitMode}" aria-label="PlantUML diagram">${result.svg}</figure>\n`;
   });
 }
 
@@ -334,9 +330,7 @@ export function replaceMermaidPlaceholders(
   html: string,
   rendered: readonly RenderedPlantUmlBlock[],
   fitMode: PlantUmlFitMode = 'fit',
-  mpeCompat = true,
 ): string {
-  const classes = mpeCompat ? 'mpk-mermaid mermaid' : 'mpk-mermaid';
   return html.replace(MERMAID_PLACEHOLDER_RE, (_match, rawIndex: string) => {
     const index = Number.parseInt(rawIndex, 10);
     const result = Number.isInteger(index) ? rendered[index] : undefined;
@@ -349,7 +343,7 @@ export function replaceMermaidPlaceholders(
     if (!result.svg || !SVG_ROOT_RE.test(result.svg)) {
       return renderMermaidError('Mermaid renderer returned invalid SVG markup.');
     }
-    return `<figure class="${classes}" data-fit="${fitMode}" aria-label="Mermaid diagram">${result.svg}</figure>\n`;
+    return `<figure class="mpk-mermaid mermaid" data-fit="${fitMode}" aria-label="Mermaid diagram">${result.svg}</figure>\n`;
   });
 }
 
@@ -447,10 +441,7 @@ export function buildExportHtml(options: BuildExportHtmlOptions): string {
   const csp = escapeAttribute(buildCsp(options.mode, nonce));
   const isCdn = options.mode === 'cdn';
   const theme: ExportTheme = options.theme ?? 'light';
-  const articleClasses =
-    options.mpeCompat === false
-      ? 'markdown-body'
-      : 'markdown-body markdown-preview crossnote';
+  const articleClasses = 'markdown-body markdown-preview crossnote';
 
   const cdnLinks = isCdn ? `${renderCdnStylesheets()}\n  ` : '';
   const githubCss = isCdn ? '' : `${OFFLINE_GITHUB_MARKDOWN_CSS}\n`;

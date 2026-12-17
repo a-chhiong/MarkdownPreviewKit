@@ -5,6 +5,16 @@ import type { PlantUmlSettings, PreviewWebviewConfig } from '../config';
 import { EMPTY_INCLUDES, type IncludesPayload } from '../shared/includesPayload';
 import { resolveLocalIncludes } from './includeResolver';
 
+/**
+ * Fenced code block language identifiers rendered as PlantUML diagrams.
+ * These are the de facto standard PlantUML fence languages.
+ */
+export const PLANTUML_FENCE_LANGUAGES = ['plantuml', 'puml'] as const;
+
+export function isPlantUmlFenceLanguage(lang: string): boolean {
+  return (PLANTUML_FENCE_LANGUAGES as readonly string[]).includes(lang);
+}
+
 export interface MarkdownEnvLike {
   currentDocument?: vscode.Uri | { scheme?: string; fsPath?: string; toString(): string };
 }
@@ -101,7 +111,7 @@ export function applyPlantUmlPlugin(md: MarkdownIt, deps: PlantUmlPluginDeps): M
         : undefined;
 
     const settings = activeSettings ?? deps.getSettings(docUri);
-    if (!settings.enabled || !lang || !settings.fenceLanguages.includes(lang)) {
+    if (!settings.enabled || !lang || !isPlantUmlFenceLanguage(lang)) {
       if (defaultFence) {
         return defaultFence(tokens, idx, options, env, self);
       }

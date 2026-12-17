@@ -171,7 +171,9 @@ describe('PlantUmlBatchRenderer', () => {
       fsPath: 'C:\\extension',
     } as import('vscode').Uri);
 
-    const results = await renderer.renderMermaid(['graph TD; A-->B;']);
+    const results = await renderer.renderMermaid(['graph TD; A-->B;'], {
+      mermaidTheme: 'forest',
+    });
 
     expect(results).toEqual([{ svg: SAFE_SVG }]);
     const batchMessage = mock.postedMessages.find(
@@ -179,8 +181,13 @@ describe('PlantUmlBatchRenderer', () => {
         Boolean(message) &&
         typeof message === 'object' &&
         (message as { type?: unknown }).type === 'renderMermaidBatch',
-    ) as { blocks?: Array<{ sourceBase64?: string }>; themeMode?: string };
+    ) as {
+      blocks?: Array<{ sourceBase64?: string }>;
+      themeMode?: string;
+      mermaidTheme?: string;
+    };
     expect(batchMessage.themeMode).toBe('light');
+    expect(batchMessage.mermaidTheme).toBe('forest');
     expect(
       Buffer.from(batchMessage.blocks![0]!.sourceBase64!, 'base64').toString('utf8'),
     ).toBe('graph TD; A-->B;');
