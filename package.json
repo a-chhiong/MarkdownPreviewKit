@@ -59,7 +59,7 @@
           ".pu",
           ".iuml"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./languages/plantuml/language-configuration.json"
       },
       {
         "id": "mermaid",
@@ -71,7 +71,7 @@
           ".mmd",
           ".mermaid"
         ],
-        "configuration": "./language-configuration-mermaid.json"
+        "configuration": "./languages/mermaid/language-configuration.json"
       }
     ],
     "grammars": [

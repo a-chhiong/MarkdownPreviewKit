@@ -296,15 +296,23 @@ describe('standalonePreview', () => {
     };
 
     const langConfig = JSON.parse(
-      fs.readFileSync(path.join(repoRoot, 'language-configuration.json'), 'utf8'),
+      fs.readFileSync(
+        path.join(repoRoot, 'languages', 'plantuml', 'language-configuration.json'),
+        'utf8',
+      ),
     ) as { comments?: { lineComment?: string }; folding?: { markers?: { start?: string; end?: string } } };
     expect(langConfig.comments?.lineComment).toBe("'");
     expect(new RegExp(langConfig.folding!.markers!.start!)).toBeInstanceOf(RegExp);
 
     const mermaidLanguage = pkg.contributes?.languages?.find((lang) => lang.id === 'mermaid');
-    expect(mermaidLanguage?.configuration).toBe('./language-configuration-mermaid.json');
+    expect(mermaidLanguage?.configuration).toBe(
+      './languages/mermaid/language-configuration.json',
+    );
     const mermaidLangConfig = JSON.parse(
-      fs.readFileSync(path.join(repoRoot, 'language-configuration-mermaid.json'), 'utf8'),
+      fs.readFileSync(
+        path.join(repoRoot, 'languages', 'mermaid', 'language-configuration.json'),
+        'utf8',
+      ),
     ) as { comments?: { lineComment?: string } };
     expect(mermaidLangConfig.comments?.lineComment).toBe('%%');
 
@@ -341,6 +349,8 @@ describe('standalonePreview', () => {
 
     const notices = fs.readFileSync(path.join(repoRoot, 'THIRD_PARTY_NOTICES.md'), 'utf8');
     expect(notices).toContain('Copyright (c) 2016 jebbs');
+    expect(notices).toContain('Copyright (c) 2009-2024, Arnaud Roques');
+    expect(notices).toContain('Copyright (c) 2014-2018 Michael Daines');
     expect(notices).toContain('Copyright (c) 2018 Brian Pruitt-Goddard');
   });
 });
