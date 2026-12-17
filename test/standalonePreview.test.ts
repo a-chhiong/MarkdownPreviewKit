@@ -286,7 +286,7 @@ describe('standalonePreview', () => {
     watcherManager.dispose();
   });
 
-  it('ships valid PlantUML language configuration and TextMate grammars', () => {
+  it('ships valid PlantUML and Mermaid language configurations and TextMate grammars', () => {
     const repoRoot = path.resolve(__dirname, '..');
     const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as {
       contributes?: {
@@ -301,8 +301,15 @@ describe('standalonePreview', () => {
     expect(langConfig.comments?.lineComment).toBe("'");
     expect(new RegExp(langConfig.folding!.markers!.start!)).toBeInstanceOf(RegExp);
 
+    const mermaidLanguage = pkg.contributes?.languages?.find((lang) => lang.id === 'mermaid');
+    expect(mermaidLanguage?.configuration).toBe('./language-configuration-mermaid.json');
+    const mermaidLangConfig = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'language-configuration-mermaid.json'), 'utf8'),
+    ) as { comments?: { lineComment?: string } };
+    expect(mermaidLangConfig.comments?.lineComment).toBe('%%');
+
     const grammars = pkg.contributes?.grammars ?? [];
-    expect(grammars).toHaveLength(2);
+    expect(grammars).toHaveLength(4);
     for (const grammar of grammars) {
       const fullPath = path.join(repoRoot, grammar.path!);
       expect(fs.existsSync(fullPath)).toBe(true);
@@ -326,8 +333,14 @@ describe('standalonePreview', () => {
     );
     expect(includes).toContain('source.wsd');
 
-    expect(fs.readFileSync(path.join(repoRoot, 'THIRD_PARTY_NOTICES.md'), 'utf8')).toContain(
-      'Copyright (c) 2016 jebbs',
-    );
+    const mermaidInjection = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'syntaxes', 'markdown-mermaid.tmLanguage.json'), 'utf8'),
+    ) as { injectionSelector?: string; patterns: Array<{ include: string }> };
+    expect(mermaidInjection.injectionSelector).toBe('L:text.html.markdown');
+    expect(mermaidInjection.patterns.map((p) => p.include)).toContain('#mermaid-code-block');
+
+    const notices = fs.readFileSync(path.join(repoRoot, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+    expect(notices).toContain('Copyright (c) 2016 jebbs');
+    expect(notices).toContain('Copyright (c) 2018 Brian Pruitt-Goddard');
   });
 });
