@@ -60,11 +60,14 @@ interface PostedMessage {
   styles?: string[];
 }
 
-describe('preview export worker (real dist/preview.js)', () => {
+describe('preview export worker (real dist/exportWorker.js)', () => {
   it('renders a batch with local includes and returns sanitized inline SVG', async () => {
-    const previewBundlePath = path.join(REPO_ROOT, 'dist', 'preview.js');
-    expect(fs.existsSync(previewBundlePath)).toBe(true);
-    const previewBundle = fs.readFileSync(previewBundlePath, 'utf8');
+    const plantumlBundlePath = path.join(REPO_ROOT, 'dist', 'plantuml.js');
+    const workerBundlePath = path.join(REPO_ROOT, 'dist', 'exportWorker.js');
+    expect(fs.existsSync(plantumlBundlePath)).toBe(true);
+    expect(fs.existsSync(workerBundlePath)).toBe(true);
+    const plantumlBundle = fs.readFileSync(plantumlBundlePath, 'utf8');
+    const workerBundle = fs.readFileSync(workerBundlePath, 'utf8');
 
     const dom = new JSDOM(
       '<!doctype html><html data-mpk-mode="export"><body></body></html>',
@@ -93,7 +96,8 @@ describe('preview export worker (real dist/preview.js)', () => {
       return origAddEventListener(type, listener, options);
     }) as typeof window.addEventListener;
 
-    window.eval(previewBundle);
+    window.eval(plantumlBundle);
+    window.eval(workerBundle);
 
     const readyDeadline = Date.now() + 5_000;
     while (Date.now() < readyDeadline && !posted.some((m) => m.type === 'exportWorkerReady')) {
@@ -218,8 +222,8 @@ describe('preview export worker (real dist/preview.js)', () => {
   }, 40_000);
 
   it('passes the configured Mermaid preview theme to mermaid.initialize', async () => {
-    const previewBundlePath = path.join(REPO_ROOT, 'dist', 'preview.js');
-    const previewBundle = fs.readFileSync(previewBundlePath, 'utf8');
+    const workerBundlePath = path.join(REPO_ROOT, 'dist', 'exportWorker.js');
+    const workerBundle = fs.readFileSync(workerBundlePath, 'utf8');
 
     const dom = new JSDOM(
       '<!doctype html><html data-mpk-mode="export"><body class="vscode-light"></body></html>',
@@ -258,7 +262,7 @@ describe('preview export worker (real dist/preview.js)', () => {
       }),
     };
 
-    window.eval(previewBundle);
+    window.eval(workerBundle);
 
     const readyDeadline = Date.now() + 5_000;
     while (Date.now() < readyDeadline && !posted.some((m) => m.type === 'exportWorkerReady')) {

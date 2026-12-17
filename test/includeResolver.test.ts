@@ -6,7 +6,7 @@ import {
   isCaseInsensitivePlatform,
   isPathInsideRoot,
   resolveLocalIncludes,
-} from '../src/plantuml/includeResolver';
+} from '../src/host/features/plantuml/includeResolver';
 
 describe('includeResolver', () => {
   const tempDirs: string[] = [];

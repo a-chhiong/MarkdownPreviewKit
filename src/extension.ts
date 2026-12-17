@@ -1,15 +1,19 @@
 import * as path from 'node:path';
 import type { MarkdownIt } from 'markdown-it';
 import * as vscode from 'vscode';
-import { getMarkdownPreviewKitConfig, getMarkdownPreviewSettings } from './config';
-import { registerHtmlExportCommands } from './export/exportCommand';
-import { ConflictNotifier, SUPPRESSED_CONFLICT_IDS_KEY } from './plantuml/conflictDetector';
-import { createVsCodeWatcherFactory, IncludeWatcherManager } from './plantuml/includeWatcher';
-import { applySharedMarkdownPlugins } from './shared/markdownRenderer';
+import { getMarkdownPreviewKitConfig, getMarkdownPreviewSettings } from './host/config';
+import { registerHtmlExportCommands } from './host/export/exportCommand';
+import {
+  isMermaidDocument,
+  MermaidStandalonePreviewManager,
+} from './host/features/mermaid/standalonePreview';
+import { ConflictNotifier, SUPPRESSED_CONFLICT_IDS_KEY } from './host/features/plantuml/conflictDetector';
+import { createVsCodeWatcherFactory, IncludeWatcherManager } from './host/features/plantuml/includeWatcher';
+import { applySharedMarkdownPlugins } from './host/markdown/renderer';
 import {
   isPlantUmlDocument,
   PlantUmlStandalonePreviewManager,
-} from './plantuml/standalonePreview';
+} from './host/features/plantuml/standalonePreview';
 
 function refreshMarkdownPreview(): void {
   void vscode.commands.executeCommand('markdown.preview.refresh');
@@ -19,10 +23,12 @@ export function activate(context: vscode.ExtensionContext): {
   extendMarkdownIt: (md: MarkdownIt) => MarkdownIt;
 } {
   let standalonePreview: PlantUmlStandalonePreviewManager | undefined;
+  let mermaidStandalonePreview: MermaidStandalonePreviewManager | undefined;
 
   function refreshAllPreviews(): void {
     refreshMarkdownPreview();
     standalonePreview?.refreshIfOpen();
+    mermaidStandalonePreview?.refreshIfOpen();
   }
 
   const watcherManager = new IncludeWatcherManager(
@@ -37,6 +43,13 @@ export function activate(context: vscode.ExtensionContext): {
     watcherManager,
   );
   context.subscriptions.push(standalonePreview);
+
+  mermaidStandalonePreview = new MermaidStandalonePreviewManager(
+    vscode,
+    context.extensionUri,
+    watcherManager,
+  );
+  context.subscriptions.push(mermaidStandalonePreview);
 
   // PlantUML and Mermaid each report their own `!include` paths for a document.
   // Merge them so one plugin's sync cannot drop the other's watchers.
@@ -91,12 +104,14 @@ export function activate(context: vscode.ExtensionContext): {
   context.subscriptions.push(
     vscode.workspace.onDidChangeTextDocument((event) => {
       standalonePreview?.handleDocumentChanged(event.document);
+      mermaidStandalonePreview?.handleDocumentChanged(event.document);
     }),
   );
 
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       standalonePreview?.handleActiveEditorChanged(editor);
+      mermaidStandalonePreview?.handleActiveEditorChanged(editor);
     }),
   );
 
@@ -128,6 +143,21 @@ export function activate(context: vscode.ExtensionContext): {
     vscode.commands.registerCommand('markdownPreviewKit.plantuml.resetZoom', async () => {
       await standalonePreview?.resetZoom();
     }),
+    vscode.commands.registerCommand('markdownPreviewKit.mermaid.showPreviewToSide', async (resourceUri?: vscode.Uri) => {
+      const doc = await resolveTargetMermaidDocument(resourceUri);
+      if (doc) {
+        await mermaidStandalonePreview?.showPreview(doc, vscode.ViewColumn.Beside);
+      }
+    }),
+    vscode.commands.registerCommand('markdownPreviewKit.mermaid.showPreview', async (resourceUri?: vscode.Uri) => {
+      const doc = await resolveTargetMermaidDocument(resourceUri);
+      if (doc) {
+        await mermaidStandalonePreview?.showPreview(doc, vscode.ViewColumn.Active);
+      }
+    }),
+    vscode.commands.registerCommand('markdownPreviewKit.mermaid.showSource', async () => {
+      await mermaidStandalonePreview?.showSource();
+    }),
   );
 
   registerHtmlExportCommands(context, {
@@ -156,6 +186,8 @@ export function activate(context: vscode.ExtensionContext): {
         getGithubSettings: (docUri) => getMarkdownPreviewKitConfig(vscode, docUri).github,
         getPlantUmlSettings: (docUri) =>
           getMarkdownPreviewKitConfig(vscode, docUri).plantuml,
+        getMermaidSettings: (docUri) =>
+          getMarkdownPreviewKitConfig(vscode, docUri).mermaid,
         getAllowedRoot: (docUri) => {
           const folder = vscode.workspace.getWorkspaceFolder(docUri);
           return folder ? folder.uri.fsPath : path.dirname(docUri.fsPath);
@@ -193,5 +225,24 @@ async function resolveTargetPlantUmlDocument(
     return activeDoc;
   }
   void vscode.window.showInformationMessage('Open a PlantUML (.puml) file to preview it.');
+  return undefined;
+}
+
+async function resolveTargetMermaidDocument(
+  resourceUri?: vscode.Uri,
+): Promise<vscode.TextDocument | undefined> {
+  if (resourceUri) {
+    try {
+      const doc = await vscode.workspace.openTextDocument(resourceUri);
+      return isMermaidDocument(doc) ? doc : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const activeDoc = vscode.window.activeTextEditor?.document;
+  if (activeDoc && isMermaidDocument(activeDoc)) {
+    return activeDoc;
+  }
+  void vscode.window.showInformationMessage('Open a Mermaid (.mmd) file to preview it.');
   return undefined;
 }

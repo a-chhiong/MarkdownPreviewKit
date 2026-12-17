@@ -5,7 +5,7 @@ import {
   ConflictNotifier,
   findConflictingPlantUmlExtensions,
   type ExtensionLike,
-} from '../src/plantuml/conflictDetector';
+} from '../src/host/features/plantuml/conflictDetector';
 
 const SELF_ID = 'a-chhiong.markdown-preview-kit';
 

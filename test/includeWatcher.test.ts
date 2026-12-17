@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IncludeWatcherManager } from '../src/plantuml/includeWatcher';
+import { IncludeWatcherManager } from '../src/host/features/plantuml/includeWatcher';
 
 describe('IncludeWatcherManager', () => {
   afterEach(() => {

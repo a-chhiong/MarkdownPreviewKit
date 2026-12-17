@@ -2,23 +2,23 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, DEFAULT_MARKDOWN_PREVIEW_SETTINGS } from '../src/config';
+import { DEFAULT_CONFIG, DEFAULT_MARKDOWN_PREVIEW_SETTINGS } from '../src/shared/config';
 import {
   buildExportHtml,
   renderMarkdownForExport,
   replaceMermaidPlaceholders,
   replacePlantUmlPlaceholders,
-} from '../src/export/htmlDocumentBuilder';
+} from '../src/host/export/htmlDocumentBuilder';
 import {
   CDN_INIT_SCRIPT,
   CDN_SCRIPTS,
   CDN_STYLESHEETS,
-} from '../src/export/htmlStyles';
-import { buildExportWorkerHtml } from '../src/export/plantumlBatchRenderer';
+} from '../src/host/export/htmlStyles';
+import { buildExportWorkerHtml } from '../src/host/export/plantumlBatchRenderer';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PREVIEW_CSS = fs.readFileSync(
-  path.join(REPO_ROOT, 'src', 'preview', 'preview.css'),
+  path.join(REPO_ROOT, 'src', 'webview', 'preview', 'preview.css'),
   'utf8',
 );
 
@@ -388,7 +388,7 @@ describe('htmlExporter', () => {
     const html = buildExportWorkerHtml({
       title: 'Export <Worker>',
       cspSource: 'vscode-webview://test',
-      previewJsUri: 'vscode-webview://test/dist/preview.js',
+      exportWorkerJsUri: 'vscode-webview://test/dist/exportWorker.js',
       nonce: 'worker-nonce',
     });
 

@@ -4,7 +4,7 @@ import {
   getThemeMode,
   observeThemeChanges,
   resolveEffectiveRenderPlan,
-} from '../src/preview/themeObserver';
+} from '../src/webview/preview/themeObserver';
 
 describe('themeObserver', () => {
   it('classifies vscode-light, vscode-dark, vscode-high-contrast, and vscode-high-contrast-light', () => {

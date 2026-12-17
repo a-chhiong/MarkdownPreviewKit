@@ -1,11 +1,11 @@
 import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { PlantUmlBlockPayload } from '../src/plantuml/markdownPlugin';
+import type { PlantUmlBlockPayload } from '../src/host/features/plantuml/markdownPlugin';
 import {
   buildExportWorkerHtml,
   getDefaultExportUri,
   PlantUmlBatchRenderer,
-} from '../src/export/plantumlBatchRenderer';
+} from '../src/host/export/plantumlBatchRenderer';
 
 const BLOCK: PlantUmlBlockPayload = {
   source: '@startuml\nAlice -> Bob\n@enduml',
@@ -191,6 +191,9 @@ describe('PlantUmlBatchRenderer', () => {
     expect(
       Buffer.from(batchMessage.blocks![0]!.sourceBase64!, 'base64').toString('utf8'),
     ).toBe('graph TD; A-->B;');
+    expect(mock.workerHtml()).toContain('/dist/exportWorker.js');
+    expect(mock.workerHtml()).toContain('/dist/mermaid.js');
+    expect(mock.workerHtml()).not.toContain('/dist/plantuml.js');
     expect(mock.isDisposed()).toBe(true);
   });
 
@@ -218,7 +221,9 @@ describe('PlantUmlBatchRenderer', () => {
     expect(result.html).toContain('if-summary-table');
     expect(result.styles).toEqual(['.markdown-preview { max-width: 1200px; }']);
     expect(mock.panelCount()).toBe(1);
-    expect(mock.workerHtml()).toContain('mermaidExport.js');
+    expect(mock.workerHtml()).toContain('/dist/plantuml.js');
+    expect(mock.workerHtml()).toContain('/dist/mermaid.js');
+    expect(mock.workerHtml()).toContain('/dist/exportWorker.js');
 
     const batchMessage = mock.postedMessages.find(
       (message) =>
@@ -245,7 +250,9 @@ describe('PlantUmlBatchRenderer', () => {
 
     const result = await renderer.renderAll([BLOCK], []);
     expect(result.plantuml).toEqual([{ svg: SAFE_SVG }]);
-    expect(mock.workerHtml()).not.toContain('mermaidExport.js');
+    expect(mock.workerHtml()).toContain('/dist/plantuml.js');
+    expect(mock.workerHtml()).toContain('/dist/exportWorker.js');
+    expect(mock.workerHtml()).not.toContain('/dist/mermaid.js');
   });
 
   it('rejects when the worker reports an invalid result payload', async () => {
@@ -299,16 +306,21 @@ describe('PlantUmlBatchRenderer', () => {
     expect(result.path).toBe('/d:/repo/examples/showcase.html');
   });
 
-  it('builds a worker shell with a nonce-based strict CSP', () => {
+  it('builds a worker shell with a nonce-based strict CSP and conditional engine scripts', () => {
     const html = buildExportWorkerHtml({
       title: 'Worker',
       cspSource: 'vscode-webview://test',
-      previewJsUri: 'vscode-webview://test/dist/preview.js',
-      mermaidJsUri: 'vscode-webview://test/dist/mermaidExport.js',
+      exportWorkerJsUri: 'vscode-webview://test/dist/exportWorker.js',
+      plantumlJsUri: 'vscode-webview://test/dist/plantuml.js',
+      mermaidJsUri: 'vscode-webview://test/dist/mermaid.js',
       nonce: 'abc123',
     });
     expect(html).toContain("script-src 'nonce-abc123'");
-    expect(html).toContain('src="vscode-webview://test/dist/mermaidExport.js"');
+    expect(html).toContain('src="vscode-webview://test/dist/plantuml.js"');
+    expect(html).toContain('src="vscode-webview://test/dist/mermaid.js"');
+    expect(html).toContain('src="vscode-webview://test/dist/exportWorker.js"');
+    expect(html.indexOf('/dist/plantuml.js')).toBeLessThan(html.indexOf('/dist/exportWorker.js'));
+    expect(html.indexOf('/dist/mermaid.js')).toBeLessThan(html.indexOf('/dist/exportWorker.js'));
     expect(html).not.toContain('unsafe-eval');
   });
 });

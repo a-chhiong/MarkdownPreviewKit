@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import { describe, expect, it } from 'vitest';
-import { applyDiffPlugin } from '../src/shared/diffPlugin';
+import { applyDiffPlugin } from '../src/shared/markdown/diffPlugin';
 
 describe('diff fence plugin', () => {
   it('marks added, removed, hunk, and context lines', () => {

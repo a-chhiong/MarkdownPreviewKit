@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { applyPreviewDocumentContract } from '../src/preview/documentContract';
+import { applyPreviewDocumentContract } from '../src/webview/preview/documentContract';
 
 describe('preview document contract', () => {
   it('adds MPE-compatible hooks to the preview content container', () => {

@@ -3,12 +3,12 @@
 A lightweight, **100% offline** companion extension to VS Code's built-in Markdown preview (`markdown-language-features`):
 
 - **Single `.vsix` install:** Zero external dependencies — no Java, Graphviz binary, or PicoWeb server required.
-- **Offline PlantUML diagrams:** Render diagrams directly inside VS Code's native Markdown preview.
+- **Offline PlantUML & Mermaid diagrams:** Render diagrams directly inside VS Code's native Markdown preview and standalone `.puml` / `.mmd` files.
 - **GitHub Markdown extras:** Adds Alerts, Task Lists, Footnotes, and Emoji shortcodes.
-- **Standalone HTML export:** Export rendered Markdown—including inline PlantUML diagrams—to fully offline or CDN-hosted `.html` files.
+- **Standalone HTML export:** Export rendered Markdown—including inline PlantUML and Mermaid diagrams—to fully offline or CDN-hosted `.html` files.
 
 > [!NOTE]
-> VS Code already ships native preview support for GFM tables, strikethrough, autolinks, KaTeX math, and Mermaid diagrams. Markdown Preview Kit focuses cleanly on what is missing without duplicating or breaking built-in features.
+> VS Code already ships native preview support for GFM tables, strikethrough, autolinks, and KaTeX math. Markdown Preview Kit adds offline PlantUML and Mermaid rendering, GitHub Markdown extras, standalone diagram previews, and standalone HTML export.
 
 ---
 
@@ -34,6 +34,23 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | **Live Refresh & Includes** | Debounced live updates on `.puml` edits and watched `!include` changes using the same offline TeaVM + `wasm2js` engine. |
 | **Zoom & Export SVG** | Built-in VS Code editor-title toolbar actions (`-`, `100%`, `+`, **Export SVG**, **Show Source**) plus `Ctrl+=` / `Ctrl+-` / `Ctrl+0` shortcuts (`Cmd` on macOS). |
 
+### Mermaid Diagrams
+
+| Feature | Details |
+| --- | --- |
+| **Offline Engine** | Bundled Mermaid engine renders `mermaid` fences in the Markdown preview and standalone `.mmd` files completely offline. |
+| **Shared Renderer & Theme** | Preview, standalone `.mmd` preview, and HTML export use the same renderer configuration (`classic` look, `dagre` layouts), themes (`vscode`, `default`, `base`, `forest`, `dark`, `neutral`), and sanitized SVG output. |
+| **Inline Diagram Viewer** | Hover toolbar with zoom, reset, **Fit** / **Actual** size, **Copy** Mermaid source, and **Export SVG**; theme colors update live when VS Code switches light/dark themes. |
+| **Local `!include` & Refresh** | Workspace-confined `!include ./diagram.mmd` expansion with nested includes, cycle detection, and auto-refresh when included files change. |
+
+### Standalone Mermaid Files
+
+| Feature | Details |
+| --- | --- |
+| **Language Support** | `.mmd` and `.mermaid` files use the `mermaid` language ID. |
+| **Side-by-Side Preview** | Preview standalone Mermaid files via `Ctrl+K V` / `Cmd+K V`, `Ctrl+Shift+V` / `Cmd+Shift+V`, the editor title preview button, or the Command Palette (`MPK: Open Mermaid Preview to the Side` / `MPK: Open Mermaid Preview`). |
+| **Live Refresh & Includes** | Debounced live updates on edits and watched `!include` changes, with the same theme and inline viewer controls as Markdown preview. |
+
 ### GitHub Markdown Extras
 
 | Feature | Details |
@@ -50,7 +67,7 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | **Offline Export** | Writes a self-contained `.html` file with inline CSS, sanitized inline PlantUML and Mermaid `<svg>` diagrams, and embedded local/remote images. Zero external scripts, stylesheets, or network requests. |
 | **CDN-Hosted Export** | Writes a lightweight `.html` file that references pinned, SRI-verified CDN assets for GitHub Markdown CSS, syntax highlighting, and KaTeX—while PlantUML, Mermaid, and images remain inline and offline-rendered. |
 | **GitHub Markdown Fidelity** | Alerts, task lists, footnotes, emoji shortcodes, tables, and code blocks are included in the exported document. |
-| **Mermaid Theme Parity** | Exported Mermaid diagrams use the same `markdown-mermaid.lightModeTheme` / `markdown-mermaid.darkModeTheme` themes chosen in VS Code's built-in preview. |
+| **Mermaid Theme Parity** | Exported Mermaid diagrams use the same `markdownPreviewKit.mermaid.*` renderer, themes, fit mode, and error-card styling as the Markdown preview and standalone `.mmd` preview. |
 
 ---
 
@@ -85,7 +102,7 @@ code --uninstall-extension jebbs.plantuml
 
 ## Configuration
 
-All PlantUML and GitHub Markdown features can be toggled individually via `markdownPreviewKit.*` settings without reloading VS Code.
+All PlantUML, Mermaid, and GitHub Markdown features can be configured individually via `markdownPreviewKit.*` settings without reloading VS Code.
 
 ### PlantUML Settings
 
@@ -111,16 +128,20 @@ PlantUML fences are recognized from `plantuml` and `puml` code blocks (case-inse
 | `markdownPreviewKit.github.footnotes` | `boolean` | `true` | Render Markdown footnotes (`[^1]` and `[^1]: ...`). |
 | `markdownPreviewKit.github.emoji` | `boolean` | `true` | Render `:shortcode:` GitHub emojis without converting ASCII emoticons like `:)`. |
 
-### Mermaid Theme Settings
+### Mermaid Settings
 
-VS Code's built-in Markdown preview renders Mermaid diagrams itself. Markdown Preview Kit leaves the native Mermaid theme settings in control of the preview, and HTML export reads the same settings so exported Mermaid diagrams match the preview theme for the selected export color mode:
+Mermaid fences are recognized from `mermaid` code blocks. The same settings drive Markdown preview, standalone `.mmd` preview, and HTML export, and are available in VS Code's Settings UI:
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
-| `markdown-mermaid.lightModeTheme` | `string` | `"vscode"` | Mermaid theme used in the preview with a light VS Code color theme and for `light` HTML exports. Values: `vscode`, `base`, `forest`, `dark`, `default`, `neutral`. |
-| `markdown-mermaid.darkModeTheme` | `string` | `"vscode"` | Mermaid theme used in the preview with a dark VS Code color theme and for `dark` HTML exports. Values: `vscode`, `base`, `forest`, `dark`, `default`, `neutral`. |
+| `markdownPreviewKit.mermaid.enabled` | `boolean` | `true` | Enable offline Mermaid rendering in Markdown preview, standalone `.mmd` preview, and HTML export. |
+| `markdownPreviewKit.mermaid.lightModeTheme` | `string` | `"vscode"` | Mermaid theme for light color mode: `vscode`, `base`, `forest`, `dark`, `default`, or `neutral`. |
+| `markdownPreviewKit.mermaid.darkModeTheme` | `string` | `"vscode"` | Mermaid theme for dark color mode: `vscode`, `base`, `forest`, `dark`, `default`, or `neutral`. |
+| `markdownPreviewKit.mermaid.fitMode` | `string` | `"actual"` | How diagrams fill their block: `actual` keeps the intrinsic SVG size (default), `fit` scales to the available width, and `stretch` always fills the width. |
+| `markdownPreviewKit.mermaid.enableLocalIncludes` | `boolean` | `true` | Resolve local `!include` directives inside Mermaid fences and standalone `.mmd` files within the workspace boundary. |
+| `markdownPreviewKit.mermaid.includeMaxDepth` | `number` | `10` | Maximum nesting depth (`1`–`20`) for local Mermaid `!include` resolution. |
 
-`vscode` derives a Mermaid `base` theme from the active VS Code color theme. During export it is reproduced from the active VS Code theme when the export color mode matches the active VS Code color mode; otherwise export falls back to Mermaid's `default` (light) or `dark` (dark) theme.
+`vscode` derives a Mermaid `base` theme from the active VS Code color theme in preview and standalone preview. In HTML export, `light` uses `lightModeTheme`, `dark` uses `darkModeTheme`, and `auto` uses the theme for the current VS Code color mode; the `vscode`-derived theme is reproduced from the active VS Code theme when the export color mode matches it, otherwise export falls back to Mermaid's `default` (light) or `dark` (dark) theme.
 
 ### Export Settings
 
@@ -151,9 +172,9 @@ Markdown documents can be exported to a standalone `.html` file in two modes. Us
 - Markdown tables are wrapped in a local-scroll frame: narrow tables fill the column, wide tables scroll horizontally without making the page scroll, and only wide tables reserve/show the thin horizontal scrollbar on hover/focus.
 - Diff fenced code blocks keep line-level add/remove coloring in exported HTML.
 - Local `markdown.styles` files and author `<style>` blocks are sanitized and hoisted into `<head>`; they win the cascade over the built-in document styles. Remote stylesheet URLs are currently skipped.
-- Mermaid diagrams are rendered to sanitized inline `<svg>` at export time in both modes, using a bundled Mermaid engine in the export worker. `$...$` / `$$...$$` math renders through the pinned CDN scripts in CDN mode and stays as text in offline mode.
+- Mermaid diagrams are rendered to sanitized inline `<svg>` at export time in both modes, using the same bundled Mermaid engine and renderer configuration as the Markdown preview and standalone `.mmd` preview. `$...$` / `$$...$$` math renders through the pinned CDN scripts in CDN mode and stays as text in offline mode.
 - Mermaid fences support local `!include ./diagram.mmd` (relative to the Markdown file, workspace-contained, nested, with cycle detection). This is a Markdown Preview Kit extension, not standard Mermaid: the preview and exporter expand it, but other Markdown renderers will not.
-- Mermaid uses the `markdown-mermaid.lightModeTheme` / `markdown-mermaid.darkModeTheme` settings that also drive the built-in preview: `light` exports use the light-mode theme, `dark` exports use the dark-mode theme, and `auto` uses the theme for the current VS Code mode. The built-in preview remains VS Code/Mermaid-owned for rendering; MPK applies CSS to constrain preview scale and match the exported Mermaid error card.
+- Mermaid diagrams use the `markdownPreviewKit.mermaid.lightModeTheme` / `darkModeTheme` settings: `light` exports use the light-mode theme, `dark` exports use the dark-mode theme, and `auto` uses the theme for the current VS Code mode. Preview, standalone `.mmd`, and export share the same theme, fit, card, and error-card presentation.
 - Images are embedded so the exported file never depends on sibling files: local paths are read from disk, and `http(s)` images are downloaded once at export time. Images over 10 MiB each, over the 25 MiB total budget, outside the workspace, or from private/loopback hosts are skipped with a warning. Remote fetching is best-effort and does not affect the exported file's offline behavior.
 - Local `!include*` resolution follows the same workspace-containment rules as the live preview. Untitled or virtual documents export without local includes.
 - Export asks for the destination first. If diagrams or raw HTML need rendering, a temporary branded **MPK: Preparing HTML Export…** tab shows progress and closes automatically; documents without diagrams/raw HTML export without opening it.

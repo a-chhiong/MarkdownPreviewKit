@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectImageSources } from '../src/export/htmlDocumentBuilder';
+import { collectImageSources } from '../src/host/export/htmlDocumentBuilder';
 import {
   fetchRemoteImages,
   isBlockedRemoteHost,
   isRemoteImageSource,
-} from '../src/export/remoteImageFetcher';
+} from '../src/host/export/remoteImageFetcher';
 
 const PNG_BYTES = Buffer.from('89504e470d0a1a0a', 'hex');
 const PNG_DATA_URI = `data:image/png;base64,${PNG_BYTES.toString('base64')}`;

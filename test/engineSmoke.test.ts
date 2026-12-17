@@ -3,15 +3,18 @@ import * as path from 'node:path';
 import { JSDOM } from 'jsdom';
 import MarkdownIt from 'markdown-it';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG } from '../src/config';
-import { applyGithubMarkdownPlugin } from '../src/github/markdownPlugin';
-import { applyPlantUmlPlugin } from '../src/plantuml/markdownPlugin';
+import { DEFAULT_CONFIG } from '../src/shared/config';
+import { applyGithubMarkdownPlugin } from '../src/host/features/github/markdownPlugin';
+import { applyPlantUmlPlugin } from '../src/host/features/plantuml/markdownPlugin';
 
-describe('engineSmoke (real dist/preview.js + examples/showcase.md)', () => {
+describe('engineSmoke (real dist/plantuml.js + dist/plantumlPreview.js + examples/showcase.md)', () => {
   it('renders every block in examples/showcase.md offline inside Shadow DOM under jsdom', async () => {
     const repoRoot = path.resolve(__dirname, '..');
-    const previewBundlePath = path.join(repoRoot, 'dist', 'preview.js');
+    const engineBundlePath = path.join(repoRoot, 'dist', 'plantuml.js');
+    const previewBundlePath = path.join(repoRoot, 'dist', 'plantumlPreview.js');
+    expect(fs.existsSync(engineBundlePath)).toBe(true);
     expect(fs.existsSync(previewBundlePath)).toBe(true);
+    const engineBundle = fs.readFileSync(engineBundlePath, 'utf8');
     const previewBundle = fs.readFileSync(previewBundlePath, 'utf8');
 
     const showcasePath = path.join(repoRoot, 'examples', 'showcase.md');
@@ -83,7 +86,8 @@ describe('engineSmoke (real dist/preview.js + examples/showcase.md)', () => {
         .replace(/(<svg\b[^>]*?)\s+xmlns="http:\/\/www\.w3\.org\/2000\/svg"\s+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '$1 xmlns="http://www.w3.org/2000/svg"');
     };
 
-    // 3. Execute the real built dist/preview.js IIFE inside jsdom
+    // 3. Execute the real built PlantUML engine + preview IIFEs inside jsdom
+    window.eval(engineBundle);
     window.eval(previewBundle);
 
     const blocks = [...window.document.querySelectorAll<HTMLElement>('.puml-preview')];

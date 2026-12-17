@@ -5,8 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const MAX_PREVIEW_JS_BYTES = 9.5 * 1024 * 1024;
-const MAX_MERMAID_EXPORT_JS_BYTES = 6 * 1024 * 1024;
+const MAX_PLANTUML_JS_BYTES = 9.5 * 1024 * 1024;
+const MAX_PLANTUML_PREVIEW_JS_BYTES = 512 * 1024;
+const MAX_MERMAID_JS_BYTES = 6 * 1024 * 1024;
+const MAX_MERMAID_PREVIEW_JS_BYTES = 512 * 1024;
+const MAX_EXPORT_WORKER_JS_BYTES = 512 * 1024;
 const MAX_EXTENSION_JS_BYTES = 512 * 1024;
 const MAX_PREVIEW_CSS_BYTES = 64 * 1024;
 
@@ -56,7 +59,7 @@ function assertAuthoredPreviewClean(previewSrcDir) {
     for (const rule of FORBIDDEN_AUTHORED_PREVIEW_PATTERNS) {
       if (rule.regex.test(content)) {
         throw new Error(
-          `Security gate failed in src/preview/${entry.name}: matched forbidden pattern (${rule.name})`,
+          `Security gate failed in ${path.join(previewSrcDir, entry.name)}: matched forbidden pattern (${rule.name})`,
         );
       }
     }
@@ -85,26 +88,65 @@ function assertFileWithinLimit(filePath, maxBytes) {
  */
 export function checkBuiltBundles(distDir) {
   const extPath = path.join(distDir, 'extension.js');
-  const previewJsPath = path.join(distDir, 'preview.js');
-  const mermaidJsPath = path.join(distDir, 'mermaidExport.js');
+  const plantumlJsPath = path.join(distDir, 'plantuml.js');
+  const plantumlPreviewJsPath = path.join(distDir, 'plantumlPreview.js');
+  const mermaidJsPath = path.join(distDir, 'mermaid.js');
+  const mermaidPreviewJsPath = path.join(distDir, 'mermaidPreview.js');
+  const exportWorkerJsPath = path.join(distDir, 'exportWorker.js');
   const previewCssPath = path.join(distDir, 'preview.css');
 
   const extSize = assertFileWithinLimit(extPath, MAX_EXTENSION_JS_BYTES);
-  const previewJsSize = assertFileWithinLimit(previewJsPath, MAX_PREVIEW_JS_BYTES);
-  const mermaidJsSize = assertFileWithinLimit(mermaidJsPath, MAX_MERMAID_EXPORT_JS_BYTES);
+  const plantumlJsSize = assertFileWithinLimit(plantumlJsPath, MAX_PLANTUML_JS_BYTES);
+  const plantumlPreviewJsSize = assertFileWithinLimit(
+    plantumlPreviewJsPath,
+    MAX_PLANTUML_PREVIEW_JS_BYTES,
+  );
+  const mermaidJsSize = assertFileWithinLimit(mermaidJsPath, MAX_MERMAID_JS_BYTES);
+  const mermaidPreviewJsSize = assertFileWithinLimit(
+    mermaidPreviewJsPath,
+    MAX_MERMAID_PREVIEW_JS_BYTES,
+  );
+  const exportWorkerJsSize = assertFileWithinLimit(
+    exportWorkerJsPath,
+    MAX_EXPORT_WORKER_JS_BYTES,
+  );
   const previewCssSize = assertFileWithinLimit(previewCssPath, MAX_PREVIEW_CSS_BYTES);
 
-  const previewJs = fs.readFileSync(previewJsPath, 'utf8');
-  for (const rule of FORBIDDEN_PREVIEW_PATTERNS) {
-    if (rule.regex.test(previewJs)) {
-      throw new Error(`Strict-CSP gate failed: preview.js matched forbidden pattern (${rule.name})`);
+  for (const filePath of [
+    plantumlJsPath,
+    plantumlPreviewJsPath,
+    mermaidPreviewJsPath,
+    exportWorkerJsPath,
+  ]) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    for (const rule of FORBIDDEN_PREVIEW_PATTERNS) {
+      if (rule.regex.test(content)) {
+        throw new Error(
+          `Strict-CSP gate failed: ${path.basename(filePath)} matched forbidden pattern (${rule.name})`,
+        );
+      }
     }
   }
 
   const repoRoot = path.dirname(distDir);
-  assertAuthoredPreviewClean(path.join(repoRoot, 'src', 'preview'));
+  for (const dir of [
+    path.join(repoRoot, 'src', 'webview', 'preview'),
+    path.join(repoRoot, 'src', 'webview', 'plantuml'),
+    path.join(repoRoot, 'src', 'webview', 'mermaid'),
+    path.join(repoRoot, 'src', 'webview', 'export'),
+  ]) {
+    assertAuthoredPreviewClean(dir);
+  }
 
-  return { extSize, previewJsSize, mermaidJsSize, previewCssSize };
+  return {
+    extSize,
+    plantumlJsSize,
+    plantumlPreviewJsSize,
+    mermaidJsSize,
+    mermaidPreviewJsSize,
+    exportWorkerJsSize,
+    previewCssSize,
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -112,6 +154,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const distDir = path.join(repoRoot, 'dist');
   const sizes = checkBuiltBundles(distDir);
   console.log(
-    `Bundle CSP & size check passed: extension.js=${(sizes.extSize / 1024).toFixed(1)} KB, preview.js=${(sizes.previewJsSize / 1048576).toFixed(2)} MB, mermaidExport.js=${(sizes.mermaidJsSize / 1048576).toFixed(2)} MB, preview.css=${(sizes.previewCssSize / 1024).toFixed(1)} KB`,
+    `Bundle CSP & size check passed: extension.js=${(sizes.extSize / 1024).toFixed(1)} KB, plantuml.js=${(sizes.plantumlJsSize / 1048576).toFixed(2)} MB, plantumlPreview.js=${(sizes.plantumlPreviewJsSize / 1024).toFixed(1)} KB, mermaid.js=${(sizes.mermaidJsSize / 1048576).toFixed(2)} MB, mermaidPreview.js=${(sizes.mermaidPreviewJsSize / 1024).toFixed(1)} KB, exportWorker.js=${(sizes.exportWorkerJsSize / 1024).toFixed(1)} KB, preview.css=${(sizes.previewCssSize / 1024).toFixed(1)} KB`,
   );
 }

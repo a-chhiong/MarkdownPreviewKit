@@ -3,15 +3,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IncludeWatcherManager } from '../src/plantuml/includeWatcher';
+import { IncludeWatcherManager } from '../src/host/features/plantuml/includeWatcher';
 import {
   buildStandalonePreviewHtml,
   extractPlantUmlBlocks,
   isPlantUmlDocument,
   PlantUmlStandalonePreviewManager,
   STANDALONE_PREVIEW_VIEW_TYPE,
-} from '../src/plantuml/standalonePreview';
-import { collectRenderedSvgs, syncDiagramCards } from '../src/preview/standalone';
+} from '../src/host/features/plantuml/standalonePreview';
+import { collectRenderedSvgs, syncDiagramCards } from '../src/webview/preview/standalone';
 
 describe('standalonePreview', () => {
   const tempDirs: string[] = [];
@@ -69,7 +69,8 @@ describe('standalonePreview', () => {
       title: 'Preview <script>evil</script>.puml',
       cspSource: 'vscode-webview://test',
       previewCssUri: 'vscode-webview://test/dist/preview.css',
-      previewJsUri: 'vscode-webview://test/dist/preview.js',
+      plantumlJsUri: 'vscode-webview://test/dist/plantuml.js',
+      plantumlPreviewJsUri: 'vscode-webview://test/dist/plantumlPreview.js',
       nonce: 'abc123nonce==',
       blocks: [
         {
@@ -88,7 +89,8 @@ describe('standalonePreview', () => {
     expect(html).not.toContain('unsafe-eval');
     expect(html).not.toContain('wasm-unsafe-eval');
     expect(html).toContain('&lt;script&gt;evil&lt;/script&gt;.puml');
-    expect(html).toContain('<script nonce="abc123nonce==" src="vscode-webview://test/dist/preview.js"></script>');
+    expect(html).toContain('<script nonce="abc123nonce==" src="vscode-webview://test/dist/plantuml.js"></script>');
+    expect(html).toContain('<script nonce="abc123nonce==" src="vscode-webview://test/dist/plantumlPreview.js"></script>');
   });
 
   it('syncs diagram cards in place and collects sanitized Shadow DOM SVGs', () => {
@@ -238,6 +240,9 @@ describe('standalonePreview', () => {
       }),
     );
     expect(mockPanel.webview.html).toContain('data-mpk-mode="standalone"');
+    expect(mockPanel.webview.html).toContain('plantuml.js');
+    expect(mockPanel.webview.html).toContain('plantumlPreview.js');
+    expect(mockPanel.webview.html).not.toContain('mermaid.js');
 
     const includesAttr = /data-includes="([^"]+)"/.exec(mockPanel.webview.html)?.[1];
     expect(includesAttr).toBeDefined();

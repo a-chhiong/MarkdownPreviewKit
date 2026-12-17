@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LruCache } from '../src/preview/lruCache';
+import { LruCache } from '../src/webview/preview/lruCache';
 
 describe('LruCache', () => {
   it('evicts the least-recently-used entry when capacity is exceeded', () => {

@@ -3,8 +3,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { afterEach, describe, expect, it } from 'vitest';
-import { expandMermaidIncludes } from '../src/mermaid/includeResolver';
-import { applyMermaidIncludePlugin } from '../src/mermaid/markdownPlugin';
+import { DEFAULT_CONFIG } from '../src/shared/config';
+import { expandMermaidIncludes, expandMermaidSourceIncludes } from '../src/host/features/mermaid/includeResolver';
+import { applyMermaidPlugin } from '../src/host/features/mermaid/markdownPlugin';
 
 describe('expandMermaidIncludes', () => {
   const tempDirs: string[] = [];
@@ -120,7 +121,33 @@ describe('expandMermaidIncludes', () => {
   });
 });
 
-describe('applyMermaidIncludePlugin', () => {
+describe('expandMermaidSourceIncludes', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('expands !include directives in standalone .mmd sources', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mpk-mermaid-source-'));
+    tempDirs.push(dir);
+    fs.writeFileSync(path.join(dir, 'part.mmd'), 'A-->B;');
+    const documentPath = path.join(dir, 'diagram.mmd');
+
+    const result = expandMermaidSourceIncludes(
+      ['graph TD;', '!include ./part.mmd'].join('\n'),
+      { documentPath, allowedRoot: dir },
+    );
+
+    expect(result.markdown).toContain('graph TD;');
+    expect(result.markdown).toContain('A-->B;');
+    expect(result.includedPaths).toEqual([fs.realpathSync(path.join(dir, 'part.mmd'))]);
+  });
+});
+
+describe('applyMermaidPlugin', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -141,9 +168,10 @@ describe('applyMermaidIncludePlugin', () => {
 
     const md = new MarkdownIt();
     const watched: string[] = [];
-    applyMermaidIncludePlugin(md, {
+    applyMermaidPlugin(md, {
+      getSettings: () => DEFAULT_CONFIG.mermaid,
       getAllowedRoot: () => dir,
-      onDocumentIncludes: (_docUri, paths) => {
+      onDocumentIncludes: (_docUri: string, paths: string[]) => {
         watched.push(...paths);
       },
     });
@@ -157,5 +185,40 @@ describe('applyMermaidIncludePlugin', () => {
     expect(fence?.content).toContain('graph TD; A-->B;');
     expect(fence?.content).not.toContain('!include');
     expect(watched).toEqual([fs.realpathSync(path.join(dir, 'sample.mmd'))]);
+  });
+
+  it('renders mermaid fences as MPK preview placeholders with theme config', () => {
+    const md = new MarkdownIt();
+    applyMermaidPlugin(md, {
+      getSettings: () => ({
+        ...DEFAULT_CONFIG.mermaid,
+        lightModeTheme: 'forest',
+        darkModeTheme: 'dark',
+        fitMode: 'fit',
+      }),
+    });
+
+    const html = md.render('```mermaid\ngraph TD; A-->B;\n```');
+    expect(html).toContain('class="mermaid-preview mpk-diagram-card code-line"');
+    expect(html).toContain('data-diagram-kind="mermaid"');
+    expect(html).toContain('data-fit="fit"');
+    expect(html).toContain('Rendering Mermaid…');
+    expect(html).not.toContain('<div class="mermaid">');
+
+    const configMatch = /data-config="([^"]+)"/.exec(html);
+    expect(configMatch).not.toBeNull();
+    const config = JSON.parse(Buffer.from(configMatch![1]!, 'base64').toString('utf8'));
+    expect(config).toEqual({ lightModeTheme: 'forest', darkModeTheme: 'dark' });
+  });
+
+  it('falls back to a plain code fence when Mermaid rendering is disabled', () => {
+    const md = new MarkdownIt();
+    applyMermaidPlugin(md, {
+      getSettings: () => ({ ...DEFAULT_CONFIG.mermaid, enabled: false }),
+    });
+
+    const html = md.render('```mermaid\ngraph TD; A-->B;\n```');
+    expect(html).toContain('<pre><code class="language-mermaid">graph TD; A--&gt;B;');
+    expect(html).not.toContain('mermaid-preview');
   });
 });

@@ -29,7 +29,7 @@ CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFT
 DEALINGS IN THE SOFTWARE.
 ```
 
-## Mermaid — `dist/mermaidExport.js`
+## Mermaid — `dist/mermaid.js`
 
 - **Source:** [mermaid-js/mermaid](https://github.com/mermaid-js/mermaid) (`mermaid@12.4.1`)
 - **Author:** Knut Sveidqvist and contributors

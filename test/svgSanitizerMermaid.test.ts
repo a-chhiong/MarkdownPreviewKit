@@ -1,6 +1,6 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { parseAndSanitizeSvg } from '../src/preview/svgSanitizer';
+import { parseAndSanitizeSvg } from '../src/webview/preview/svgSanitizer';
 
 const MERMAID_STYLE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" id="mpk-mermaid-test" viewBox="0 0 120 40">' +

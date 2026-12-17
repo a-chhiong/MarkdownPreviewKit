@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { sanitizeAuthorHtml } from '../src/shared/htmlSanitizer';
+import { sanitizeAuthorHtml } from '../src/webview/shared/sanitization/htmlSanitizer';
 
 describe('author HTML sanitizer', () => {
   it('preserves MPE-style wrappers, anchors, tables, and safe CSS', () => {

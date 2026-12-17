@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasUnsafeCss, sanitizeCssText } from '../src/shared/cssSafety';
+import { hasUnsafeCss, sanitizeCssText } from '../src/shared/sanitization/cssSafety';
 
 describe('CSS safety policy', () => {
   it('allows ordinary author CSS including scroll-behavior', () => {

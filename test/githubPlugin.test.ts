@@ -4,8 +4,8 @@ import {
   DEFAULT_CONFIG,
   normalizeMarkdownPreviewKitConfig,
   type GithubMarkdownSettings,
-} from '../src/config';
-import { applyGithubMarkdownPlugin } from '../src/github/markdownPlugin';
+} from '../src/shared/config';
+import { applyGithubMarkdownPlugin } from '../src/host/features/github/markdownPlugin';
 
 function createGithubMd(getSettings: () => GithubMarkdownSettings) {
   const md = new MarkdownIt({ html: false, linkify: true });
@@ -180,6 +180,14 @@ describe('github/markdownPlugin', () => {
       enableLocalIncludes: true,
       includeMaxDepth: 20,
       fitMode: 'actual',
+    });
+    expect(cfg.mermaid).toEqual({
+      enabled: true,
+      lightModeTheme: 'vscode',
+      darkModeTheme: 'vscode',
+      fitMode: 'actual',
+      enableLocalIncludes: true,
+      includeMaxDepth: 10,
     });
     expect(cfg.github).toEqual({
       alerts: false,

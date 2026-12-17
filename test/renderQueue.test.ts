@@ -4,7 +4,7 @@ import {
   RenderQueue,
   resolveVirtualIncludePath,
   type IncludesPayload,
-} from '../src/preview/renderQueue';
+} from '../src/webview/preview/renderQueue';
 
 describe('renderQueue', () => {
   it('resolves virtual include paths relative to rootBase and nested from ids', () => {

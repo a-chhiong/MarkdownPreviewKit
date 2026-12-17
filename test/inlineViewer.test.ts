@@ -1,6 +1,6 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { ensureViewerStage, refreshViewer } from '../src/preview/inlineViewer';
+import { ensureViewerStage, refreshViewer } from '../src/webview/preview/inlineViewer';
 
 function setup(mode?: string) {
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyHeadingAnchorsPlugin,
   vscodeSlugify,
-} from '../src/shared/headingAnchors';
+} from '../src/shared/markdown/headingAnchors';
 
 describe('heading anchors', () => {
   it('matches VS Code slugification for CJK and punctuation', () => {

@@ -6,7 +6,7 @@ import {
   toVirtualSeparators,
   virtualPathComparisonKey,
   VIRTUAL_WS_PREFIX,
-} from '../src/shared/virtualPath';
+} from '../src/shared/includes/virtualPath';
 
 describe('virtualPath', () => {
   it('builds a raw Unicode virtual root base without URL encoding', () => {

@@ -3,9 +3,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG } from '../src/config';
-import { renderMarkdownForExport } from '../src/export/htmlDocumentBuilder';
-import { createLocalImageInliner } from '../src/export/localImageInliner';
+import { DEFAULT_CONFIG } from '../src/shared/config';
+import { renderMarkdownForExport } from '../src/host/export/htmlDocumentBuilder';
+import { createLocalImageInliner } from '../src/host/export/localImageInliner';
 
 const PNG_BYTES = Buffer.from('89504e470d0a1a0a', 'hex');
 const PNG_DATA_URI = `data:image/png;base64,${PNG_BYTES.toString('base64')}`;

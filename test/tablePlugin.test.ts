@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { describe, expect, it } from 'vitest';
-import { applyTableWrapperPlugin } from '../src/shared/tablePlugin';
+import { applyTableWrapperPlugin } from '../src/shared/markdown/tablePlugin';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -42,8 +42,8 @@ describe('table wrapper plugin', () => {
 
   it('hides the table scrollbar until hover and has no edge shadows', () => {
     const stylesheets = [
-      fs.readFileSync(path.join(REPO_ROOT, 'src', 'preview', 'preview.css'), 'utf8'),
-      fs.readFileSync(path.join(REPO_ROOT, 'src', 'export', 'htmlStyles.ts'), 'utf8'),
+      fs.readFileSync(path.join(REPO_ROOT, 'src', 'webview', 'preview', 'preview.css'), 'utf8'),
+      fs.readFileSync(path.join(REPO_ROOT, 'src', 'host', 'export', 'htmlStyles.ts'), 'utf8'),
     ];
 
     for (const css of stylesheets) {

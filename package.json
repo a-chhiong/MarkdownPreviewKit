@@ -1,7 +1,7 @@
 {
   "name": "markdown-preview-kit",
   "displayName": "Markdown Preview Kit",
-  "description": "100% offline PlantUML diagrams, GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji), and standalone HTML export in VS Code's built-in Markdown preview.",
+  "description": "100% offline PlantUML and Mermaid diagrams, GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji), and standalone HTML export in VS Code's built-in Markdown preview.",
   "version": "0.4.1",
   "publisher": "a-chhiong",
   "license": "MIT",
@@ -58,6 +58,17 @@
           ".iuml"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "mermaid",
+        "aliases": [
+          "Mermaid",
+          "mermaid"
+        ],
+        "extensions": [
+          ".mmd",
+          ".mermaid"
+        ]
       }
     ],
     "grammars": [
@@ -121,6 +132,24 @@
         "icon": "$(zoom-in)"
       },
       {
+        "command": "markdownPreviewKit.mermaid.showPreviewToSide",
+        "title": "MPK: Open Mermaid Preview to the Side",
+        "category": "Mermaid",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.showPreview",
+        "title": "MPK: Open Mermaid Preview",
+        "category": "Mermaid",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.showSource",
+        "title": "MPK: Show Mermaid Source",
+        "category": "Mermaid",
+        "icon": "$(file-code)"
+      },
+      {
         "command": "markdownPreviewKit.markdown.exportHtml",
         "title": "MPK: Export HTML…",
         "category": "Markdown",
@@ -170,6 +199,18 @@
           "when": "activeWebviewPanelId == 'markdownPreviewKit.plantumlPreview'"
         },
         {
+          "command": "markdownPreviewKit.mermaid.showPreviewToSide",
+          "when": "editorLangId == 'mermaid'"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.showPreview",
+          "when": "editorLangId == 'mermaid'"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.showSource",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
+        },
+        {
           "command": "markdownPreviewKit.markdown.exportHtml"
         },
         {
@@ -184,6 +225,17 @@
           "command": "markdownPreviewKit.plantuml.showPreviewToSide",
           "when": "editorLangId == 'plantuml' && !notebookEditorFocused && !activeWebviewPanelId",
           "alt": "markdownPreviewKit.plantuml.showPreview",
+          "group": "navigation@1"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.showPreviewToSide",
+          "when": "editorLangId == 'mermaid' && !notebookEditorFocused && !activeWebviewPanelId",
+          "alt": "markdownPreviewKit.mermaid.showPreview",
+          "group": "navigation@1"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.showSource",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'",
           "group": "navigation@1"
         },
         {
@@ -271,11 +323,32 @@
         "key": "ctrl+0",
         "mac": "cmd+0",
         "when": "activeWebviewPanelId == 'markdownPreviewKit.plantumlPreview'"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.showPreviewToSide",
+        "key": "ctrl+k v",
+        "mac": "cmd+k v",
+        "when": "editorFocus && editorLangId == 'mermaid' && !notebookEditorFocused"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.showPreview",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "!terminalFocus && editorFocus && editorLangId == 'mermaid' && !notebookEditorFocused"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.showSource",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "!terminalFocus && activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
       }
     ],
     "markdown.markdownItPlugins": true,
     "markdown.previewScripts": [
-      "./dist/preview.js"
+      "./dist/plantuml.js",
+      "./dist/plantumlPreview.js",
+      "./dist/mermaid.js",
+      "./dist/mermaidPreview.js"
     ],
     "markdown.previewStyles": [
       "./dist/preview.css"
@@ -351,6 +424,59 @@
           "default": "actual",
           "description": "How inline PlantUML diagrams fill their block. 'actual' uses the intrinsic SVG size (default); 'fit' scales to the block width and centers; 'stretch' always fills the width."
         },
+        "markdownPreviewKit.mermaid.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable offline Mermaid diagram rendering in Markdown preview, standalone .mmd preview, and HTML export."
+        },
+        "markdownPreviewKit.mermaid.lightModeTheme": {
+          "type": "string",
+          "enum": [
+            "vscode",
+            "base",
+            "forest",
+            "dark",
+            "default",
+            "neutral"
+          ],
+          "default": "vscode",
+          "description": "Default Mermaid theme for light color mode. 'vscode' derives diagram colors from the active VS Code color theme."
+        },
+        "markdownPreviewKit.mermaid.darkModeTheme": {
+          "type": "string",
+          "enum": [
+            "vscode",
+            "base",
+            "forest",
+            "dark",
+            "default",
+            "neutral"
+          ],
+          "default": "vscode",
+          "description": "Default Mermaid theme for dark color mode. 'vscode' derives diagram colors from the active VS Code color theme."
+        },
+        "markdownPreviewKit.mermaid.fitMode": {
+          "type": "string",
+          "enum": [
+            "fit",
+            "actual",
+            "stretch"
+          ],
+          "default": "actual",
+          "description": "How inline Mermaid diagrams fill their block in preview and exported HTML. 'actual' uses the intrinsic SVG size (default); 'fit' scales to the block width and centers; 'stretch' always fills the width."
+        },
+        "markdownPreviewKit.mermaid.enableLocalIncludes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Resolve local !include directives inside Mermaid fences and standalone .mmd files within the workspace boundary."
+        },
+        "markdownPreviewKit.mermaid.includeMaxDepth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 10,
+          "description": "Maximum nesting depth for local Mermaid !include resolution."
+        },
         "markdownPreviewKit.export.rawHtml": {
           "type": "string",
           "enum": [
@@ -380,15 +506,16 @@
   },
   "scripts": {
     "typecheck:host": "tsc --noEmit -p tsconfig.json",
-    "typecheck:preview": "tsc --noEmit -p tsconfig.preview.json",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
-    "typecheck": "npm run typecheck:host && npm run typecheck:preview && npm run typecheck:test",
+    "typecheck": "npm run typecheck:host && npm run typecheck:webview && npm run typecheck:test",
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
+    "check:architecture": "node scripts/check-architecture.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "test": "vitest run",
-    "vscode:prepublish": "npm run typecheck && npm run build && npm run check:bundle",
-    "package": "vsce package --no-dependencies"
+    "vscode:prepublish": "npm run typecheck && npm run check:architecture && npm run build && npm run check:bundle",
+    "package": "vsce package --no-dependencies",
+    "typecheck:webview": "tsc --noEmit -p tsconfig.webview.json"
   },
   "devDependencies": {
     "@mdit/plugin-alert": "^2.2.0",

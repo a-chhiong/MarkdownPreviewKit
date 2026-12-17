@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getMermaidPreviewSettings } from '../src/config';
-import { resolveMermaidThemeForExport } from '../src/preview/mermaidTheme';
+import { normalizeMarkdownPreviewKitConfig } from '../src/shared/config';
+import { resolveMermaidThemeForExport } from '../src/webview/mermaid/theme';
 import {
   DEFAULT_MERMAID_PREVIEW_SETTINGS,
   normalizeMermaidPreviewSettings,
   resolveMermaidThemeForMode,
-} from '../src/shared/mermaidTheme';
+} from '../src/shared/mermaid/theme';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,24 +35,35 @@ describe('mermaid preview settings', () => {
     expect(resolveMermaidThemeForMode(settings, 'dark')).toBe('dark');
   });
 
-  it('reads the built-in markdown-mermaid settings', () => {
-    const getConfiguration = vi.fn(() => ({
-      get: (key: string) => {
-        if (key === 'lightModeTheme') {
-          return 'neutral';
-        }
-        if (key === 'darkModeTheme') {
-          return 'forest';
-        }
-        return undefined;
+  it('normalizes Mermaid settings from markdownPreviewKit configuration', () => {
+    const config = normalizeMarkdownPreviewKitConfig({
+      mermaid: {
+        enabled: false,
+        lightModeTheme: 'neutral',
+        darkModeTheme: 'forest',
+        fitMode: 'stretch',
+        enableLocalIncludes: false,
+        includeMaxDepth: 99,
       },
-    }));
-    const vscodeApi = { workspace: { getConfiguration } };
-    const settings = getMermaidPreviewSettings(
-      vscodeApi as unknown as typeof import('vscode'),
-    );
-    expect(getConfiguration).toHaveBeenCalledWith('markdown-mermaid', undefined);
-    expect(settings).toEqual({ lightModeTheme: 'neutral', darkModeTheme: 'forest' });
+    });
+    expect(config.mermaid).toEqual({
+      enabled: false,
+      lightModeTheme: 'neutral',
+      darkModeTheme: 'forest',
+      fitMode: 'stretch',
+      enableLocalIncludes: false,
+      includeMaxDepth: 20,
+    });
+
+    const defaults = normalizeMarkdownPreviewKitConfig({});
+    expect(defaults.mermaid).toEqual({
+      enabled: true,
+      lightModeTheme: 'vscode',
+      darkModeTheme: 'vscode',
+      fitMode: 'actual',
+      enableLocalIncludes: true,
+      includeMaxDepth: 10,
+    });
   });
 });
 

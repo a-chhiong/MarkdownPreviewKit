@@ -3,7 +3,7 @@ import {
   getMarkdownPreviewTabInput,
   isUriLike,
   MARKDOWN_PREVIEW_VIEW_TYPES,
-} from '../src/export/exportTarget';
+} from '../src/host/export/exportTarget';
 
 describe('getMarkdownPreviewTabInput', () => {
   it('recognizes the custom-editor preview and keeps its resource URI', () => {

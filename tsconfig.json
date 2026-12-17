@@ -13,13 +13,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/**/*.ts"],
-  "exclude": [
-    "src/preview",
-    "src/export/mermaidExportEntry.ts",
-    "src/shared/htmlSanitizer.ts",
-    "src/shared/svgSanitizerCore.ts",
-    "node_modules",
-    "dist"
-  ]
+  "include": ["src/extension.ts", "src/host/**/*.ts", "src/shared/**/*.ts"],
+  "exclude": ["src/webview/**/*", "node_modules", "dist"]
 }

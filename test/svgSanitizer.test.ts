@@ -5,7 +5,7 @@ import {
   mountSanitizedSvg,
   parseAndSanitizeSvg,
   preserveStageHeight,
-} from '../src/preview/svgSanitizer';
+} from '../src/webview/preview/svgSanitizer';
 
 describe('svgSanitizer', () => {
   it('preserves valid SVG geometry, safe links, internal <use>, and raster data images', () => {
