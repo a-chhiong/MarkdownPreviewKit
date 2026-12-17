@@ -230,10 +230,26 @@ Aligned GFM table alongside ~~legacy setup steps~~:
 | Feature | Provider | Offline | Setting Key |
 | :--- | :---: | :---: | :--- |
 | PlantUML (`plantuml`, `puml`) | Markdown Preview Kit | :white_check_mark: | `markdownPreviewKit.plantuml.enabled` |
+| Mermaid (`mermaid`, `.mmd`) | Markdown Preview Kit | :white_check_mark: | `markdownPreviewKit.mermaid.enabled` |
 | Alerts (`NOTE`..`CAUTION`) | Markdown Preview Kit | :white_check_mark: | `markdownPreviewKit.github.alerts` |
 | Task Lists (`- [ ]` / `- [x]`) | Markdown Preview Kit | :white_check_mark: | `markdownPreviewKit.github.taskLists` |
 | Footnotes & Emoji | Markdown Preview Kit | :white_check_mark: | `markdownPreviewKit.github.footnotes` / `emoji` |
-| Tables, Math, Mermaid | VS Code Built-in | :white_check_mark: | Native `markdown-language-features` |
+| Tables, Math | Markdown Preview Kit / VS Code Built-in | :white_check_mark: | Responsive table wrapper / native `markdown-language-features` |
+
+### The MPK Capability Matrix (Wide, Aligned & Rich Cells)
+
+This 9-column table exercises the responsive `mpk-table-wide` scroll frame, mixed column alignment, inline code, **bold**, *italic*, ~~strikethrough~~, [links](https://github.com/a-chhiong/MarkdownPreviewKit), `:emoji:` shortcodes, footnote references[^matrix], math $E = mc^2$, `<br>` line breaks, and escaped pipes (`a \| b`):
+
+| Capability | Trigger / Syntax | Engine | Theme Controls | Offline | Preview | HTML Export | Setting(s) | Notes |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
+| **PlantUML diagrams** | `plantuml` or `puml` fences<br>`@startuml … @enduml` | TeaVM + **Graphviz** (`wasm2js`) | `!theme`, `defaultTheme`, `autoDarkMode` | :white_check_mark: | Shadow DOM inline viewer with zoom / fit / pan | Sanitized inline `<svg>` | `markdownPreviewKit.plantuml.*` | Local `!include` / `!includesub` with CJK paths |
+| **Mermaid diagrams** | `mermaid` fence<br>standalone `.mmd` file | Bundled **Mermaid** 12 | `lightModeTheme`, `darkModeTheme` (`vscode`, `forest`, …) | :white_check_mark: | Shadow DOM inline viewer + live theme switching | Sanitized inline `<svg>` | `markdownPreviewKit.mermaid.*` | `!include ./diagram.mmd`; shared preview/export engine |
+| **GitHub Alerts** | `> [!NOTE]` … `> [!CAUTION]` | `@mdit/plugin-alert` | Inherits VS Code theme | :white_check_mark: | Colored callout cards | Preserved | `markdownPreviewKit.github.alerts` | Inline SVG Octicons, `aria-hidden="true"` |
+| **Task lists** | `- [ ]` / `- [x]`<br>ordered `1. [x]` | `@mdit/plugin-tasklist` | VS Code checkbox palette | :white_check_mark: | Styled native checkboxes | Preserved | `markdownPreviewKit.github.taskLists` | Nested lists supported |
+| **Footnotes & emoji** | `[^1]` + `[^1]: …`<br>`:rocket:` / `:+1:` | `@mdit/plugin-footnote` + `markdown-it-emoji` | Text colors only | :white_check_mark: | Back-reference links + Unicode emoji | Preserved | `markdownPreviewKit.github.footnotes` / `emoji` | Emoticons like `:)` stay untouched |
+| **Responsive tables** | GFM pipe tables<br>> 4 columns = wide | MPK table wrapper | Inherits VS Code / export theme | :white_check_mark: | Local horizontal scroll on hover | Local scroll frame + print rules | Built-in (no toggle) | Escaped pipe: `a \| b`; sticky first column |
+| **HTML export** | `MPK: Export HTML…`<br>*(Offline or CDN Hosted)* | Shared Markdown-it pipeline | `light`, `dark`, `auto` | :white_check_mark: | Preview & export share `preview.css` | Self-contained `.html` | `markdownPreviewKit.export.*` | MPE-compatible DOM (`.markdown-preview`, `.crossnote`, `.puml`, `.mermaid`) |
+| **Math (VS Code)** | `$E = mc^2$` / `$$…$$` | KaTeX | Inherits theme | :white_check_mark: | Built-in VS Code math | CDN mode: pinned KaTeX<br>Offline: stays text | Native `markdown.math.*` | Coexists with MPK features |
 
 ```diff
 - !include http://localhost:8080/plantuml/svg/...
@@ -244,7 +260,7 @@ Aligned GFM table alongside ~~legacy setup steps~~:
 
 ## 12. Inline Mermaid Diagrams
 
-VS Code's built-in Markdown preview renders `mermaid` fences. The HTML exporter renders them to inline `<svg>` at export time, so both offline and CDN exports stay self-contained.
+Markdown Preview Kit renders `mermaid` fences in the preview with the bundled Mermaid engine and exports them to inline `<svg>` at export time, so the preview, standalone `.mmd` preview, and offline/CDN exports stay consistent and self-contained.
 
 ```mermaid
 flowchart LR
@@ -313,3 +329,4 @@ graph TD
 
 [^1]: Alerts use `@mdit/plugin-alert` with `deep: true` and accessible `aria-hidden="true"` inline Octicon SVGs.
 [^kit]: Footnotes support multi-line text and `inline code`, jumping cleanly between bottom definitions and the reference via backref links.
+[^matrix]: This wide table cell intentionally combines **bold**, *italic*, ~~strikethrough~~, `inline code`, [links](https://github.com/a-chhiong/MarkdownPreviewKit), :rocket:, and escaped pipes to verify rich inline rendering inside table cells.
