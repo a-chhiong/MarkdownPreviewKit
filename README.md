@@ -48,6 +48,7 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | Feature | Details |
 | --- | --- |
 | **Language Support** | `.mmd` and `.mermaid` files use the `mermaid` language ID. |
+| **Syntax Highlighting** | TextMate grammar vendored from [bpruitt-goddard/vscode-mermaid-syntax-highlight](https://github.com/bpruitt-goddard/vscode-mermaid-syntax-highlight) (MIT) highlights standalone `.mmd`/`.mermaid` files and fenced `mermaid` blocks in Markdown. |
 | **Side-by-Side Preview** | Preview standalone Mermaid files via `Ctrl+K V` / `Cmd+K V`, `Ctrl+Shift+V` / `Cmd+Shift+V`, the editor title preview button, or the Command Palette (`MPK: Open Mermaid Preview to the Side` / `MPK: Open Mermaid Preview`). |
 | **Live Refresh & Includes** | Debounced live updates on edits and watched `!include` changes, with the same theme and inline viewer controls as Markdown preview. |
 

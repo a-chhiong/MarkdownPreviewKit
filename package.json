@@ -25,6 +25,8 @@
     "markdown",
     "plantuml",
     "puml",
+    "mermaid",
+    "mmd",
     "github",
     "alerts",
     "task-list",
@@ -68,7 +70,8 @@
         "extensions": [
           ".mmd",
           ".mermaid"
-        ]
+        ],
+        "configuration": "./language-configuration-mermaid.json"
       }
     ],
     "grammars": [
@@ -85,6 +88,21 @@
         ],
         "embeddedLanguages": {
           "meta.embedded.block.plantuml": "plantuml"
+        }
+      },
+      {
+        "language": "mermaid",
+        "scopeName": "source.mermaid",
+        "path": "./syntaxes/mermaid.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.mermaid.codeblock",
+        "path": "./syntaxes/markdown-mermaid.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.mermaid": "mermaid"
         }
       }
     ],
