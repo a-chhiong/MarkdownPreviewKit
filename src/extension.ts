@@ -158,6 +158,18 @@ export function activate(context: vscode.ExtensionContext): {
     vscode.commands.registerCommand('markdownPreviewKit.mermaid.showSource', async () => {
       await mermaidStandalonePreview?.showSource();
     }),
+    vscode.commands.registerCommand('markdownPreviewKit.mermaid.exportSvg', async () => {
+      await mermaidStandalonePreview?.requestExportSvg();
+    }),
+    vscode.commands.registerCommand('markdownPreviewKit.mermaid.zoomIn', async () => {
+      await mermaidStandalonePreview?.zoomIn();
+    }),
+    vscode.commands.registerCommand('markdownPreviewKit.mermaid.zoomOut', async () => {
+      await mermaidStandalonePreview?.zoomOut();
+    }),
+    vscode.commands.registerCommand('markdownPreviewKit.mermaid.resetZoom', async () => {
+      await mermaidStandalonePreview?.resetZoom();
+    }),
   );
 
   registerHtmlExportCommands(context, {

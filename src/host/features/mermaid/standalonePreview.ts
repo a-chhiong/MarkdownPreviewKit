@@ -16,7 +16,6 @@ const LIVE_UPDATE_DEBOUNCE_MS = 250;
 export interface MermaidStandaloneBlockPayload {
   readonly sourceBase64: string;
   readonly configBase64: string;
-  readonly fitMode: string;
 }
 
 export interface MermaidStandaloneHtmlOptions {
@@ -71,7 +70,7 @@ export function buildMermaidStandalonePreviewHtml(
 
   const block = options.block;
   return `<!DOCTYPE html>
-<html lang="en" data-mpk-mode="mermaid-standalone">
+<html lang="en" data-mpk-mode="standalone">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -79,9 +78,9 @@ export function buildMermaidStandalonePreviewHtml(
   <title>${escapedTitle}</title>
   <link rel="stylesheet" href="${escapeHtml(options.previewCssUri)}" />
 </head>
-<body data-mpk-mode="mermaid-standalone">
+<body data-mpk-mode="standalone">
   <main class="mpk-stage-container" id="mpk-mermaid-standalone-root">
-    <div class="mermaid-preview mpk-diagram-card" dir="auto" data-diagram-kind="mermaid" data-fit="${escapeHtml(block.fitMode)}" data-source="${escapeHtml(block.sourceBase64)}" data-config="${escapeHtml(block.configBase64)}">Rendering Mermaid…</div>
+    <div class="mermaid-preview mpk-diagram-card" dir="auto" data-diagram-kind="mermaid" data-source="${escapeHtml(block.sourceBase64)}" data-config="${escapeHtml(block.configBase64)}">Rendering Mermaid…</div>
   </main>
   <script nonce="${escapeHtml(options.nonce)}" src="${escapeHtml(options.mermaidJsUri)}"></script>
   <script nonce="${escapeHtml(options.nonce)}" src="${escapeHtml(options.mermaidPreviewJsUri)}"></script>
@@ -144,6 +143,9 @@ export class MermaidStandalonePreviewManager implements vscode.Disposable {
 
       panel.iconPath = this.vscodeApi.Uri.joinPath(this.extensionUri, 'assets', 'icon.png');
       panel.onDidDispose(() => this.handlePanelDisposed());
+      panel.webview.onDidReceiveMessage((msg) => {
+        void this.handleWebviewMessage(msg);
+      });
 
       this.panel = panel;
       const block = this.buildBlockPayload(doc);
@@ -182,6 +184,33 @@ export class MermaidStandalonePreviewManager implements vscode.Disposable {
       viewColumn: existingEditor?.viewColumn ?? this.vscodeApi.ViewColumn.One,
       preserveFocus: false,
     });
+  }
+
+  public async requestExportSvg(): Promise<void> {
+    if (!this.panel) {
+      const activeDoc = this.vscodeApi.window.activeTextEditor?.document;
+      if (activeDoc && isMermaidDocument(activeDoc)) {
+        await this.showPreview(activeDoc, this.vscodeApi.ViewColumn.Beside);
+      } else {
+        void this.vscodeApi.window.showInformationMessage(
+          'Open a Mermaid preview before exporting SVG.',
+        );
+        return;
+      }
+    }
+    await this.panel?.webview.postMessage({ type: 'requestExportSvg' });
+  }
+
+  public async zoomIn(): Promise<void> {
+    await this.panel?.webview.postMessage({ type: 'zoom', action: 'in' });
+  }
+
+  public async zoomOut(): Promise<void> {
+    await this.panel?.webview.postMessage({ type: 'zoom', action: 'out' });
+  }
+
+  public async resetZoom(): Promise<void> {
+    await this.panel?.webview.postMessage({ type: 'zoom', action: 'reset' });
   }
 
   public handleDocumentChanged(doc: vscode.TextDocument): void {
@@ -311,7 +340,67 @@ export class MermaidStandalonePreviewManager implements vscode.Disposable {
     return {
       sourceBase64: encodeUtf8Base64(source),
       configBase64,
-      fitMode: settings.fitMode,
     };
+  }
+
+  private async handleWebviewMessage(rawMsg: unknown): Promise<void> {
+    if (!rawMsg || typeof rawMsg !== 'object') {
+      return;
+    }
+    const msg = rawMsg as { type?: unknown; svgs?: unknown };
+    if (msg.type !== 'exportSvgResult' || !Array.isArray(msg.svgs)) {
+      return;
+    }
+    const svgs = msg.svgs.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    if (svgs.length === 0) {
+      void this.vscodeApi.window.showInformationMessage(
+        'No rendered Mermaid SVG is available to export yet.',
+      );
+      return;
+    }
+
+    let selectedSvg = svgs[0];
+    let diagramSuffix = '';
+    if (svgs.length > 1) {
+      const picks = svgs.map((_, idx) => ({
+        label: `Diagram ${idx + 1}`,
+        index: idx,
+      }));
+      const picked = await this.vscodeApi.window.showQuickPick(picks, {
+        placeHolder: 'Select which Mermaid diagram to export as SVG',
+      });
+      if (!picked) {
+        return;
+      }
+      selectedSvg = svgs[picked.index];
+      diagramSuffix = `-${picked.index + 1}`;
+    }
+
+    if (!selectedSvg) {
+      return;
+    }
+
+    const baseUri = this.currentDocUri;
+    let defaultUri: vscode.Uri | undefined;
+    if (baseUri && isFileDocumentUri(baseUri)) {
+      const parsed = path.parse(baseUri.fsPath);
+      const suggestedPath = path.join(parsed.dir, `${parsed.name}${diagramSuffix}.svg`);
+      defaultUri = this.vscodeApi.Uri.file(suggestedPath);
+    }
+
+    const targetUri = await this.vscodeApi.window.showSaveDialog({
+      defaultUri,
+      filters: { 'SVG Image': ['svg'] },
+      saveLabel: 'Export SVG',
+    });
+    if (!targetUri) {
+      return;
+    }
+
+    const content = Buffer.from(selectedSvg, 'utf8');
+    await this.vscodeApi.workspace.fs.writeFile(targetUri, content);
+    void this.vscodeApi.window.showInformationMessage(
+      `Exported Mermaid SVG to ${path.basename(targetUri.fsPath)}.`,
+    );
   }
 }

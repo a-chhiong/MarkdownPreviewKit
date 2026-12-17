@@ -163,9 +163,33 @@
       },
       {
         "command": "markdownPreviewKit.mermaid.showSource",
-        "title": "MPK: Show Mermaid Source",
+        "title": "MPK: Show Source",
         "category": "Mermaid",
         "icon": "$(file-code)"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.exportSvg",
+        "title": "MPK: Export SVG",
+        "category": "Mermaid",
+        "icon": "$(export)"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.zoomOut",
+        "title": "MPK: Zoom Out",
+        "category": "Mermaid",
+        "icon": "$(zoom-out)"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.resetZoom",
+        "title": "MPK: Reset Zoom (100%)",
+        "category": "Mermaid",
+        "icon": "$(screen-normal)"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.zoomIn",
+        "title": "MPK: Zoom In",
+        "category": "Mermaid",
+        "icon": "$(zoom-in)"
       },
       {
         "command": "markdownPreviewKit.markdown.exportHtml",
@@ -229,6 +253,22 @@
           "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
         },
         {
+          "command": "markdownPreviewKit.mermaid.exportSvg",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.zoomOut",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.resetZoom",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.zoomIn",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
+        },
+        {
           "command": "markdownPreviewKit.markdown.exportHtml"
         },
         {
@@ -249,11 +289,6 @@
           "command": "markdownPreviewKit.mermaid.showPreviewToSide",
           "when": "editorLangId == 'mermaid' && !notebookEditorFocused && !activeWebviewPanelId",
           "alt": "markdownPreviewKit.mermaid.showPreview",
-          "group": "navigation@1"
-        },
-        {
-          "command": "markdownPreviewKit.mermaid.showSource",
-          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'",
           "group": "navigation@1"
         },
         {
@@ -284,6 +319,31 @@
         {
           "command": "markdownPreviewKit.plantuml.showSource",
           "when": "activeWebviewPanelId == 'markdownPreviewKit.plantumlPreview'",
+          "group": "navigation@5"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.zoomOut",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.resetZoom",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.zoomIn",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'",
+          "group": "navigation@3"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.exportSvg",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "markdownPreviewKit.mermaid.showSource",
+          "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'",
           "group": "navigation@5"
         }
       ],
@@ -341,6 +401,24 @@
         "key": "ctrl+0",
         "mac": "cmd+0",
         "when": "activeWebviewPanelId == 'markdownPreviewKit.plantumlPreview'"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.zoomIn",
+        "key": "ctrl+=",
+        "mac": "cmd+=",
+        "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.zoomOut",
+        "key": "ctrl+-",
+        "mac": "cmd+-",
+        "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
+      },
+      {
+        "command": "markdownPreviewKit.mermaid.resetZoom",
+        "key": "ctrl+0",
+        "mac": "cmd+0",
+        "when": "activeWebviewPanelId == 'markdownPreviewKit.mermaidPreview'"
       },
       {
         "command": "markdownPreviewKit.mermaid.showPreviewToSide",

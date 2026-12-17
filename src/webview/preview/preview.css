@@ -201,8 +201,7 @@ ol.task-list-container > .task-list-item .task-list-item-checkbox {
   font-style: normal;
 }
 
-body[data-mpk-mode="preview"] .mermaid-preview,
-body[data-mpk-mode="mermaid-standalone"] .mermaid-preview {
+body[data-mpk-mode="preview"] .mermaid-preview {
   box-sizing: border-box;
   padding: 0.75rem;
   border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
@@ -267,8 +266,7 @@ body[data-mpk-mode="mermaid-standalone"] .mermaid-preview {
 }
 
 /* Standalone PlantUML / Mermaid Preview */
-body[data-mpk-mode="standalone"],
-body[data-mpk-mode="mermaid-standalone"] {
+body[data-mpk-mode="standalone"] {
   margin: 0;
   padding: 0;
   min-height: 100vh;
@@ -277,14 +275,12 @@ body[data-mpk-mode="mermaid-standalone"] {
   font-family: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
 }
 
-body[data-mpk-mode="standalone"] .mpk-stage-container,
-body[data-mpk-mode="mermaid-standalone"] .mpk-stage-container {
+body[data-mpk-mode="standalone"] .mpk-stage-container {
   padding: 1rem 1.25rem 2rem;
   overflow: auto;
 }
 
-body[data-mpk-mode="standalone"] .mpk-diagram-card,
-body[data-mpk-mode="mermaid-standalone"] .mpk-diagram-card {
+body[data-mpk-mode="standalone"] .mpk-diagram-card {
   margin: 0 0 1.25rem;
 }
 

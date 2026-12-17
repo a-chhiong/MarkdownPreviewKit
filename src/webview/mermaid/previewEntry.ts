@@ -11,6 +11,60 @@ interface MermaidBlockMessage {
   readonly fitMode?: string;
 }
 
+interface VsCodeWebviewApi {
+  postMessage(message: unknown): void;
+}
+
+declare function acquireVsCodeApi(): VsCodeWebviewApi;
+
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 4;
+const ZOOM_STEP = 0.25;
+const STANDALONE_ROOT_ID = 'mpk-mermaid-standalone-root';
+
+let standaloneZoom = 1;
+let vscodeApi: VsCodeWebviewApi | undefined;
+
+function getVsCodeApi(): VsCodeWebviewApi | undefined {
+  if (vscodeApi) {
+    return vscodeApi;
+  }
+  if (typeof acquireVsCodeApi !== 'function') {
+    return undefined;
+  }
+  try {
+    vscodeApi = acquireVsCodeApi();
+  } catch {
+    vscodeApi = undefined;
+  }
+  return vscodeApi;
+}
+
+function applyStandaloneZoom(nextZoom: number): void {
+  standaloneZoom = Math.min(
+    MAX_ZOOM,
+    Math.max(MIN_ZOOM, Math.round(nextZoom * 100) / 100),
+  );
+  const root = document.getElementById(STANDALONE_ROOT_ID);
+  if (root) {
+    root.style.setProperty('zoom', String(standaloneZoom));
+  }
+}
+
+function collectRenderedSvgs(root: ParentNode): string[] {
+  const ownerDoc = root.ownerDocument ?? (root as Document);
+  const SerializerCtor = ownerDoc.defaultView?.XMLSerializer ?? XMLSerializer;
+  const serializer = new SerializerCtor();
+  const svgs: string[] = [];
+  for (const card of root.querySelectorAll<HTMLElement>('.mermaid-preview')) {
+    const svg = card.shadowRoot?.querySelector('.puml-stage svg');
+    if (svg) {
+      svgs.push(serializer.serializeToString(svg));
+    }
+  }
+  return svgs;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object');
 }
@@ -57,7 +111,11 @@ function syncMermaidCards(
     }
     card.setAttribute('data-source', block.sourceBase64);
     card.setAttribute('data-config', block.configBase64);
-    card.setAttribute('data-fit', block.fitMode ?? 'actual');
+    if (block.fitMode) {
+      card.setAttribute('data-fit', block.fitMode);
+    } else {
+      card.removeAttribute('data-fit');
+    }
   }
   for (let index = blocks.length; index < existing.length; index += 1) {
     existing[index]?.remove();
@@ -125,14 +183,34 @@ function boot(): void {
     if (!event.isTrusted || !isRecord(event.data)) {
       return;
     }
-    if (event.data.type !== 'updateDiagram') {
+    const data = event.data;
+    if (data.type === 'zoom') {
+      if (data.action === 'in') {
+        applyStandaloneZoom(standaloneZoom + ZOOM_STEP);
+      } else if (data.action === 'out') {
+        applyStandaloneZoom(standaloneZoom - ZOOM_STEP);
+      } else if (data.action === 'reset') {
+        applyStandaloneZoom(1);
+      }
       return;
     }
-    const rawBlocks = event.data.blocks;
+    if (data.type === 'requestExportSvg') {
+      const root = document.getElementById(STANDALONE_ROOT_ID);
+      const api = getVsCodeApi();
+      if (!root || !api) {
+        return;
+      }
+      api.postMessage({ type: 'exportSvgResult', svgs: collectRenderedSvgs(root) });
+      return;
+    }
+    if (data.type !== 'updateDiagram') {
+      return;
+    }
+    const rawBlocks = data.blocks;
     if (!Array.isArray(rawBlocks)) {
       return;
     }
-    const root = document.getElementById('mpk-mermaid-standalone-root');
+    const root = document.getElementById(STANDALONE_ROOT_ID);
     if (!root) {
       return;
     }

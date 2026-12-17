@@ -50,7 +50,8 @@ A lightweight, **100% offline** companion extension to VS Code's built-in Markdo
 | **Language Support** | `.mmd` and `.mermaid` files use the `mermaid` language ID. |
 | **Syntax Highlighting** | TextMate grammar vendored from [bpruitt-goddard/vscode-mermaid-syntax-highlight](https://github.com/bpruitt-goddard/vscode-mermaid-syntax-highlight) (MIT) highlights standalone `.mmd`/`.mermaid` files and fenced `mermaid` blocks in Markdown. |
 | **Side-by-Side Preview** | Preview standalone Mermaid files via `Ctrl+K V` / `Cmd+K V`, `Ctrl+Shift+V` / `Cmd+Shift+V`, the editor title preview button, or the Command Palette (`MPK: Open Mermaid Preview to the Side` / `MPK: Open Mermaid Preview`). |
-| **Live Refresh & Includes** | Debounced live updates on edits and watched `!include` changes, with the same theme and inline viewer controls as Markdown preview. |
+| **Viewer Controls** | Same arrangement as the PlantUML standalone viewer: plain canvas with editor-title **Zoom Out**, **Reset Zoom**, **Zoom In**, **Export SVG**, and **Show Source** actions (plus `Ctrl+=` / `Ctrl+-` / `Ctrl+0`). |
+| **Live Refresh & Includes** | Debounced live updates on edits and watched `!include` changes, with the same theme settings as the Markdown preview. |
 
 ### GitHub Markdown Extras
 
@@ -138,7 +139,7 @@ Mermaid fences are recognized from `mermaid` code blocks. The same settings driv
 | `markdownPreviewKit.mermaid.enabled` | `boolean` | `true` | Enable offline Mermaid rendering in Markdown preview, standalone `.mmd` preview, and HTML export. |
 | `markdownPreviewKit.mermaid.lightModeTheme` | `string` | `"vscode"` | Mermaid theme for light color mode: `vscode`, `base`, `forest`, `dark`, `default`, or `neutral`. |
 | `markdownPreviewKit.mermaid.darkModeTheme` | `string` | `"vscode"` | Mermaid theme for dark color mode: `vscode`, `base`, `forest`, `dark`, `default`, or `neutral`. |
-| `markdownPreviewKit.mermaid.fitMode` | `string` | `"actual"` | How diagrams fill their block: `actual` keeps the intrinsic SVG size (default), `fit` scales to the available width, and `stretch` always fills the width. |
+| `markdownPreviewKit.mermaid.fitMode` | `string` | `"actual"` | How inline Mermaid diagrams in Markdown preview and exported HTML fill their block: `actual` keeps the intrinsic SVG size (default), `fit` scales to the available width, and `stretch` always fills the width. |
 | `markdownPreviewKit.mermaid.enableLocalIncludes` | `boolean` | `true` | Resolve local `!include` directives inside Mermaid fences and standalone `.mmd` files within the workspace boundary. |
 | `markdownPreviewKit.mermaid.includeMaxDepth` | `number` | `10` | Maximum nesting depth (`1`–`20`) for local Mermaid `!include` resolution. |
 
