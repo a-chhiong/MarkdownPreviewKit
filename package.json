@@ -510,6 +510,25 @@
           "default": true,
           "description": "Render GitHub emoji shortcodes (:rocket:, :+1:, etc.) in Markdown preview."
         },
+        "markdownPreviewKit.table.style": {
+          "type": "string",
+          "enum": [
+            "unified",
+            "github",
+            "striped",
+            "bordered",
+            "minimal"
+          ],
+          "enumDescriptions": [
+            "Clean horizontal row separators with no header fill (default).",
+            "GitHub-inspired table with full cell borders, alternating row shading, and content-sized width.",
+            "Tinted header with alternating row shading and no vertical borders.",
+            "Full cell grid with a tinted header and no alternating row shading.",
+            "Header underline only, with no row separators or cell borders."
+          ],
+          "default": "unified",
+          "description": "Visual style for Markdown tables in the preview and exported HTML. Wide tables keep the shared responsive horizontal scroll frame in every style."
+        },
         "markdownPreviewKit.plantuml.fitMode": {
           "type": "string",
           "enum": [

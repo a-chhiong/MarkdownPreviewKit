@@ -5,6 +5,7 @@ import type {
   GithubMarkdownSettings,
   MermaidSettings,
   PlantUmlSettings,
+  TableSettings,
 } from '../../shared/config';
 import { applyGithubMarkdownPlugin } from '../features/github/markdownPlugin';
 import { applyMermaidPlugin } from '../features/mermaid/markdownPlugin';
@@ -20,6 +21,7 @@ export interface SharedMarkdownOptions {
   readonly getGithubSettings: (docUri?: vscode.Uri) => GithubMarkdownSettings;
   readonly getPlantUmlSettings: (docUri?: vscode.Uri) => PlantUmlSettings;
   readonly getMermaidSettings: (docUri?: vscode.Uri) => MermaidSettings;
+  readonly getTableSettings?: (docUri?: vscode.Uri) => TableSettings;
   readonly getAllowedRoot?: (docUri: vscode.Uri) => string | undefined;
   readonly onPlantUmlIncludes?: (
     docUri: string,
@@ -60,7 +62,10 @@ export function applySharedMarkdownPlugins(
   }
 
   if (options.tableWrappers !== false) {
-    applyTableWrapperPlugin(md);
+    applyTableWrapperPlugin(md, {
+      getStyle: (docUri) =>
+        options.getTableSettings?.(docUri as vscode.Uri | undefined).style ?? 'unified',
+    });
   }
 
   applyPlantUmlPlugin(md, {

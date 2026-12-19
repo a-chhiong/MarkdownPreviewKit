@@ -104,7 +104,7 @@ code --uninstall-extension jebbs.plantuml
 
 ## Configuration
 
-All PlantUML, Mermaid, and GitHub Markdown features can be configured individually via `markdownPreviewKit.*` settings without reloading VS Code.
+All PlantUML, Mermaid, GitHub Markdown, and table style features can be configured individually via `markdownPreviewKit.*` settings without reloading VS Code.
 
 ### PlantUML Settings
 
@@ -129,6 +129,14 @@ PlantUML fences are recognized from `plantuml` and `puml` code blocks (case-inse
 | `markdownPreviewKit.github.taskLists` | `boolean` | `true` | Render Markdown task list items (`- [ ]`, `- [x]`) with styled checkboxes. |
 | `markdownPreviewKit.github.footnotes` | `boolean` | `true` | Render Markdown footnotes (`[^1]` and `[^1]: ...`). |
 | `markdownPreviewKit.github.emoji` | `boolean` | `true` | Render `:shortcode:` GitHub emojis without converting ASCII emoticons like `:)`. |
+
+### Table Settings
+
+Markdown tables use the same visual style in the built-in preview and exported HTML. Every preset keeps the shared responsive scroll frame, so wide tables scroll horizontally inside the page.
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `markdownPreviewKit.table.style` | `string` | `"unified"` | Table appearance: `unified` (clean horizontal row separators, default), `github` (full cell borders, alternating row shading, content-sized width, bold header), `striped` (tinted header and zebra rows without vertical borders), `bordered` (full cell grid with tinted header), or `minimal` (header underline only). |
 
 ### Mermaid Settings
 
@@ -171,7 +179,7 @@ Markdown documents can be exported to a standalone `.html` file in two modes. Us
 - PlantUML diagrams are rendered with the same offline TeaVM + pure-JS Graphviz engine as the preview, then sanitized with the same allowlist rules before being embedded. Export theme defaults to light; `markdownPreviewKit.export.theme` can select dark or auto.
 - Author HTML is sanitized by default: wrappers, anchors, tables, task-list checkboxes, safe `<style>` blocks, and safe inline CSS are preserved; scripts, event handlers, iframes, `javascript:` URLs, and unsafe CSS are removed. Set `markdownPreviewKit.export.rawHtml` to `escape` for the previous behavior.
 - Exported documents always use the MPE-compatible contract (`body[for="html-export"]`, `.markdown-preview`, `.crossnote`, `.puml`, `.mermaid`) so author CSS written for Markdown Preview Enhanced applies. Heading IDs match VS Code's preview slugifier, and in-document anchors work.
-- Markdown tables are wrapped in a local-scroll frame: narrow tables fill the column, wide tables scroll horizontally without making the page scroll, and only wide tables reserve/show the thin horizontal scrollbar on hover/focus.
+- Markdown tables are wrapped in a local-scroll frame: narrow tables fill the column (except the content-sized `github` style), wide tables scroll horizontally without making the page scroll, and only wide tables reserve/show the thin horizontal scrollbar on hover/focus. The `markdownPreviewKit.table.style` preset is baked into the exported markup so preview and HTML stay consistent.
 - Diff fenced code blocks keep line-level add/remove coloring in exported HTML.
 - Local `markdown.styles` files and author `<style>` blocks are sanitized and hoisted into `<head>`; they win the cascade over the built-in document styles. Remote stylesheet URLs are currently skipped.
 - Mermaid diagrams are rendered to sanitized inline `<svg>` at export time in both modes, using the same bundled Mermaid engine and renderer configuration as the Markdown preview and standalone `.mmd` preview. `$...$` / `$$...$$` math renders through the pinned CDN scripts in CDN mode and stays as text in offline mode.

@@ -4,6 +4,8 @@
   --mpk-muted: var(--vscode-descriptionForeground, #59636e);
   --mpk-border: var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
   --mpk-table-border: rgba(128, 128, 128, 0.35);
+  --mpk-table-head-bg: rgba(128, 128, 128, 0.12);
+  --mpk-table-stripe-bg: rgba(128, 128, 128, 0.08);
   --mpk-code-bg: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.1));
   --mpk-link: var(--vscode-textLink-foreground, #0969da);
   --mpk-font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", sans-serif);
@@ -15,10 +17,14 @@
 
 body.vscode-light {
   --mpk-table-border: rgba(0, 0, 0, 0.18);
+  --mpk-table-head-bg: rgba(0, 0, 0, 0.05);
+  --mpk-table-stripe-bg: rgba(0, 0, 0, 0.03);
 }
 
 body.vscode-dark {
   --mpk-table-border: rgba(255, 255, 255, 0.18);
+  --mpk-table-head-bg: rgba(255, 255, 255, 0.07);
+  --mpk-table-stripe-bg: rgba(255, 255, 255, 0.045);
 }
 
 .puml-preview {
@@ -291,6 +297,18 @@ body[data-mpk-mode="standalone"] .mpk-diagram-card {
 
 /* Responsive Markdown tables */
 .mpk-table-frame {
+  --mpk-table-cell-padding: 5px 10px;
+  --mpk-table-cell-border: 0;
+  --mpk-table-cell-bg: transparent;
+  --mpk-table-cell-overlay: transparent;
+  --mpk-table-header-border-bottom: 1px solid var(--mpk-table-border);
+  --mpk-table-header-weight: 600;
+  --mpk-table-header-bg: transparent;
+  --mpk-table-header-overlay: transparent;
+  --mpk-table-sticky-bg: var(--mpk-page-bg, var(--vscode-editor-background, #ffffff));
+  --mpk-table-row-border-top: 1px solid var(--mpk-table-border);
+  --mpk-table-min-width: 100%;
+  --mpk-table-font-variant: normal;
   position: relative;
   max-width: 100%;
   margin: 0 0 0.7em;
@@ -354,35 +372,97 @@ body[data-mpk-mode="standalone"] .mpk-diagram-card {
 .mpk-table-scroll > table {
   display: table;
   width: max-content;
-  min-width: 100%;
+  min-width: var(--mpk-table-min-width, 100%);
   max-width: none;
   margin: 0;
   border-collapse: collapse;
   border-spacing: 0;
+  font-variant-numeric: var(--mpk-table-font-variant, normal);
+}
+
+.mpk-table-scroll > table tr,
+.mpk-table-scroll > table > tbody > tr:nth-child(n) {
+  border: 0;
+  background-color: transparent;
 }
 
 .mpk-table-scroll > table th,
 .mpk-table-scroll > table td {
-  padding: 5px 10px;
-  border: 0;
+  padding: var(--mpk-table-cell-padding, 5px 10px);
+  border: var(--mpk-table-cell-border, 0);
+  background-color: var(--mpk-table-cell-bg);
+  background-image: linear-gradient(var(--mpk-table-cell-overlay), var(--mpk-table-cell-overlay));
   vertical-align: top;
 }
 
 .mpk-table-scroll > table th {
   text-align: left;
-  border-bottom: 1px solid var(--mpk-table-border);
+  font-weight: var(--mpk-table-header-weight, 600);
+  background-color: var(--mpk-table-header-bg);
+  background-image: linear-gradient(var(--mpk-table-header-overlay), var(--mpk-table-header-overlay));
+  border-bottom: var(--mpk-table-header-border-bottom, 1px solid var(--mpk-table-border));
 }
 
 .mpk-table-scroll > table > tbody > tr + tr > td {
-  border-top: 1px solid var(--mpk-table-border);
+  border-top: var(--mpk-table-row-border-top, 1px solid var(--mpk-table-border));
 }
 
-.mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child,
+/* Table style presets */
+.mpk-table-frame.mpk-table-style-github {
+  --mpk-table-cell-padding: 6px 13px;
+  --mpk-table-cell-border: 1px solid var(--mpk-table-border);
+  --mpk-table-cell-bg: var(--mpk-page-bg, var(--vscode-editor-background, #ffffff));
+  --mpk-table-header-bg: var(--mpk-page-bg, var(--vscode-editor-background, #ffffff));
+  --mpk-table-min-width: 0;
+  --mpk-table-font-variant: tabular-nums;
+}
+
+.mpk-table-frame.mpk-table-style-github .mpk-table-scroll > table > tbody > tr:nth-child(2n) {
+  --mpk-table-cell-overlay: var(--mpk-table-stripe-bg);
+}
+
+.mpk-table-frame.mpk-table-style-striped {
+  --mpk-table-cell-padding: 6px 12px;
+  --mpk-table-cell-border: 0;
+  --mpk-table-cell-bg: var(--mpk-page-bg, var(--vscode-editor-background, #ffffff));
+  --mpk-table-header-bg: var(--mpk-page-bg, var(--vscode-editor-background, #ffffff));
+  --mpk-table-header-overlay: var(--mpk-table-head-bg);
+  --mpk-table-row-border-top: 0;
+}
+
+.mpk-table-frame.mpk-table-style-striped .mpk-table-scroll > table > tbody > tr:nth-child(2n) {
+  --mpk-table-cell-overlay: var(--mpk-table-stripe-bg);
+}
+
+.mpk-table-frame.mpk-table-style-bordered {
+  --mpk-table-cell-padding: 6px 12px;
+  --mpk-table-cell-border: 1px solid var(--mpk-table-border);
+  --mpk-table-header-bg: var(--mpk-page-bg, var(--vscode-editor-background, #ffffff));
+  --mpk-table-header-overlay: var(--mpk-table-head-bg);
+}
+
+.mpk-table-frame.mpk-table-style-minimal {
+  --mpk-table-cell-padding: 4px 10px;
+  --mpk-table-cell-border: 0;
+  --mpk-table-row-border-top: 0;
+  --mpk-table-header-border-bottom: 2px solid var(--mpk-table-border);
+}
+
+.mpk-table-wide .mpk-table-scroll > table > thead > tr > th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--mpk-table-sticky-bg);
+  background-image: linear-gradient(var(--mpk-table-header-overlay), var(--mpk-table-header-overlay));
+  box-shadow: 1px 0 0 var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+}
+
 .mpk-table-wide .mpk-table-scroll > table > tbody > tr > td:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--mpk-page-bg, var(--vscode-editor-background, transparent));
+  background-color: var(--mpk-table-sticky-bg);
+  background-image: linear-gradient(var(--mpk-table-cell-overlay), var(--mpk-table-cell-overlay));
   box-shadow: 1px 0 0 var(--mpk-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
 }
 

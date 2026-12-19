@@ -14,7 +14,9 @@ const packageJson = JSON.parse(
   contributes: {
     commands: Array<{ command: string }>;
     menus: { 'editor/title': MenuItem[] };
-    configuration: { properties: Record<string, { default?: unknown }> };
+    configuration: {
+      properties: Record<string, { default?: unknown; enum?: unknown[] }>;
+    };
     configurationDefaults: Record<string, unknown>;
   };
 };
@@ -53,6 +55,14 @@ describe('editor title menus', () => {
     expect(properties['markdownPreviewKit.export.rawHtml']?.default).toBe('sanitize');
     expect(properties['markdownPreviewKit.export.theme']?.default).toBe('light');
     expect(properties['markdownPreviewKit.plantuml.fitMode']?.default).toBe('actual');
+    expect(properties['markdownPreviewKit.table.style']?.default).toBe('unified');
+    expect(properties['markdownPreviewKit.table.style']?.enum).toEqual([
+      'unified',
+      'github',
+      'striped',
+      'bordered',
+      'minimal',
+    ]);
     expect(packageJson.contributes.configurationDefaults['markdown.preview.breaks']).toBe(
       true,
     );

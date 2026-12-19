@@ -397,6 +397,7 @@ async function exportMarkdownHtml(
       plantuml: config.plantuml,
       mermaid: config.mermaid,
       github: config.github,
+      table: config.table,
       preview,
       rawHtml,
       inlineImage,

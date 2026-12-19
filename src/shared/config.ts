@@ -8,6 +8,23 @@ export type ExportRawHtmlMode = 'sanitize' | 'escape';
 export type ExportTheme = 'light' | 'dark' | 'auto';
 export type PlantUmlFitMode = 'fit' | 'actual' | 'stretch';
 
+export const TABLE_STYLES = ['unified', 'github', 'striped', 'bordered', 'minimal'] as const;
+export type TableStyle = (typeof TABLE_STYLES)[number];
+export const DEFAULT_TABLE_STYLE: TableStyle = 'unified';
+
+export interface TableSettings {
+  style: TableStyle;
+}
+
+export function normalizeTableStyle(
+  value: unknown,
+  fallback: TableStyle = DEFAULT_TABLE_STYLE,
+): TableStyle {
+  return typeof value === 'string' && (TABLE_STYLES as readonly string[]).includes(value)
+    ? (value as TableStyle)
+    : fallback;
+}
+
 export interface PreviewWebviewConfig {
   maxSvgSize: number;
   defaultTheme: string;
@@ -48,6 +65,7 @@ export interface MarkdownPreviewKitConfig {
   plantuml: PlantUmlSettings;
   mermaid: MermaidSettings;
   github: GithubMarkdownSettings;
+  table: TableSettings;
   export: ExportSettings;
 }
 
@@ -101,6 +119,9 @@ export const DEFAULT_CONFIG: MarkdownPreviewKitConfig = {
     footnotes: true,
     emoji: true,
   },
+  table: {
+    style: DEFAULT_TABLE_STYLE,
+  },
   export: {
     rawHtml: 'sanitize',
     maxWidth: '',
@@ -142,11 +163,13 @@ export function normalizeMarkdownPreviewKitConfig(raw: {
   plantuml?: Partial<Record<string, unknown>>;
   mermaid?: Partial<Record<string, unknown>>;
   github?: Partial<Record<string, unknown>>;
+  table?: Partial<Record<string, unknown>>;
   export?: Partial<Record<string, unknown>>;
 }): MarkdownPreviewKitConfig {
   const p = raw.plantuml ?? {};
   const m = raw.mermaid ?? {};
   const g = raw.github ?? {};
+  const t = raw.table ?? {};
   const e = raw.export ?? {};
 
   const rawMaxSvg = p.maxSvgSize;
@@ -217,6 +240,9 @@ export function normalizeMarkdownPreviewKitConfig(raw: {
       taskLists: readBool(g.taskLists, DEFAULT_CONFIG.github.taskLists),
       footnotes: readBool(g.footnotes, DEFAULT_CONFIG.github.footnotes),
       emoji: readBool(g.emoji, DEFAULT_CONFIG.github.emoji),
+    },
+    table: {
+      style: normalizeTableStyle(t.style, DEFAULT_CONFIG.table.style),
     },
     export: {
       rawHtml: readEnum(

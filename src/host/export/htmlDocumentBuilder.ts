@@ -9,6 +9,7 @@ import {
   type MermaidSettings,
   type PlantUmlFitMode,
   type PlantUmlSettings,
+  type TableSettings,
 } from '../../shared/config';
 import { sanitizeCssText } from '../../shared/sanitization/cssSafety';
 import { createSharedMarkdownRenderer } from '../markdown/renderer';
@@ -38,6 +39,7 @@ export interface ExportMarkdownOptions {
   readonly plantuml: PlantUmlSettings;
   readonly mermaid?: MermaidSettings;
   readonly github: GithubMarkdownSettings;
+  readonly table?: TableSettings;
   /** Markdown-it options and typography shared with the live preview. */
   readonly preview?: MarkdownPreviewSettings;
   /**
@@ -190,6 +192,7 @@ export function renderMarkdownForExport(options: ExportMarkdownOptions): ExportM
   const preview = options.preview;
 
   const mermaidSettings = options.mermaid ?? DEFAULT_CONFIG.mermaid;
+  const tableSettings = options.table ?? DEFAULT_CONFIG.table;
   const md = createSharedMarkdownRenderer({
     html: rawHtmlMode === 'sanitize',
     linkify: preview?.linkify ?? true,
@@ -198,6 +201,7 @@ export function renderMarkdownForExport(options: ExportMarkdownOptions): ExportM
     getGithubSettings: () => options.github,
     getPlantUmlSettings: () => options.plantuml,
     getMermaidSettings: () => mermaidSettings,
+    getTableSettings: () => tableSettings,
     getAllowedRoot: () => options.allowedRoot,
     headingAnchors: options.headingAnchors !== false,
     tableWrappers: options.tableWrappers !== false,

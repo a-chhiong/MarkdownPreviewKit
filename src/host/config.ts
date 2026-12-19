@@ -61,6 +61,9 @@ export function getMarkdownPreviewKitConfig(
       footnotes: cfg.get('github.footnotes'),
       emoji: cfg.get('github.emoji'),
     },
+    table: {
+      style: cfg.get('table.style'),
+    },
     export: {
       rawHtml: cfg.get('export.rawHtml'),
       maxWidth: cfg.get('export.maxWidth'),

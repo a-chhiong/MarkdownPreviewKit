@@ -384,6 +384,32 @@ describe('htmlExporter', () => {
     expect(plan.html).toContain('class="mpk-table-frame mpk-table-wide"');
   });
 
+  it('bakes the configured table style into exported markup and styles', () => {
+    const plan = renderMarkdownForExport({
+      mode: 'offline',
+      markdown: '| A | B |\n| :-- | :-- |\n| 1 | 2 |',
+      document: makeDocInfo(makeTempDir()),
+      plantuml: DEFAULT_CONFIG.plantuml,
+      github: DEFAULT_CONFIG.github,
+      table: { style: 'github' },
+    });
+
+    expect(plan.html).toContain(
+      '<div class="mpk-table-frame mpk-table-style-github" data-mpk-table data-mpk-table-style="github">',
+    );
+
+    const html = buildExportHtml({
+      mode: 'offline',
+      title: 'Table Style',
+      bodyHtml: plan.html,
+      previewCss: PREVIEW_CSS,
+      theme: 'dark',
+    });
+    expect(html).toContain('mpk-table-style-github');
+    expect(html).toContain('.mpk-table-frame.mpk-table-style-github');
+    expect(html).toContain('--mpk-table-stripe-bg: #151b23;');
+  });
+
   it('builds a strict-CSP export worker shell', () => {
     const html = buildExportWorkerHtml({
       title: 'Export <Worker>',

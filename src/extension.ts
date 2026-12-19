@@ -200,6 +200,8 @@ export function activate(context: vscode.ExtensionContext): {
           getMarkdownPreviewKitConfig(vscode, docUri).plantuml,
         getMermaidSettings: (docUri) =>
           getMarkdownPreviewKitConfig(vscode, docUri).mermaid,
+        getTableSettings: (docUri) =>
+          getMarkdownPreviewKitConfig(vscode, docUri).table,
         getAllowedRoot: (docUri) => {
           const folder = vscode.workspace.getWorkspaceFolder(docUri);
           return folder ? folder.uri.fsPath : path.dirname(docUri.fsPath);
