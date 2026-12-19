@@ -2,7 +2,7 @@
   "name": "markdown-preview-kit",
   "displayName": "Markdown Preview Kit",
   "description": "100% offline PlantUML and Mermaid diagrams, GitHub Markdown extras (Alerts, Task Lists, Footnotes, Emoji), and standalone HTML export in VS Code's built-in Markdown preview.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "publisher": "a-chhiong",
   "license": "MIT",
   "icon": "assets/icon.png",
